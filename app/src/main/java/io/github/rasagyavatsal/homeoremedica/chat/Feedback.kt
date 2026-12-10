@@ -42,8 +42,13 @@ fun feedbackFor(messages: List<Message>, messageId: Long, ratings: AnswerRatings
 
 /** Rate the answer, or its source numbered [source] from 1; a null [rating] takes it back. */
 fun AnswerRatings.rated(source: Int?, rating: Rating?): AnswerRatings = when {
-    // Reasons say what was wrong, so they go when the answer is no longer rated down.
-    source == null -> copy(answer = rating, reasons = if (rating == Rating.Down) reasons else emptyList())
+    // Reasons say what was wrong, so they go when the answer is no longer rated down; a comment says why it was
+    // rated as it was, so it goes when that rating changes or is taken back.
+    source == null -> copy(
+        answer = rating,
+        reasons = if (rating == Rating.Down) reasons else emptyList(),
+        comment = if (rating == answer) comment else null,
+    )
     rating == null -> copy(sources = sources - source)
     else -> copy(sources = sources + (source to rating))
 }

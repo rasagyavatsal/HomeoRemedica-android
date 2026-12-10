@@ -60,6 +60,11 @@ class RatingsTest {
         assertEquals(listOf(FeedbackReason.WrongRemedy), down.rated(2, Rating.Up).reasons)
         assertEquals(emptyList<FeedbackReason>(), down.rated(null, Rating.Up).reasons)
         assertEquals(emptyMap<Int, Rating>(), down.rated(2, Rating.Up).rated(2, null).sources)
+        val praised = Unrated.rated(null, Rating.Up).copy(comment = "Clear and cited")
+        assertEquals("Clear and cited", praised.rated(null, Rating.Up).comment)
+        assertEquals("Clear and cited", praised.rated(3, Rating.Down).comment)
+        assertEquals(null, praised.rated(null, Rating.Down).comment)
+        assertEquals(null, praised.rated(null, null).comment)
     }
 
     // The view model, with a library that keeps ratings as an account does.
