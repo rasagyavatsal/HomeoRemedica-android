@@ -20,9 +20,9 @@ class RailRobot(rule: ComposeTestRule) : Robot(rule) {
         waitFor(button("New chat"))
     }
 
-    /** Close the modal rail with Back; the docked rail on wide screens, which has no menu button, stays. */
+    /** Close phones' panel with Back; the docked rail on wide screens, which has no close button, stays. */
     fun close() {
-        if (exists(hasContentDescription("Open chats")) && exists(button("New chat"))) {
+        if (exists(hasContentDescription("Close chats"))) {
             Espresso.pressBack()
             waitForNo(button("New chat"))
         }
@@ -34,7 +34,7 @@ class RailRobot(rule: ComposeTestRule) : Robot(rule) {
         waitFor(button("New chat"))
     }
 
-    /** Drag the rail back out of the way. It is a window of its own over the chat, so the drag is on it. */
+    /** Drag phones' panel back out of the way, towards the start edge. */
     fun swipeClosed() {
         rule.onNode(hasContentDescription("Chats")).performTouchInput { swipeLeft(startX = width * 0.9f, endX = 0f) }
         waitForNo(button("New chat"))

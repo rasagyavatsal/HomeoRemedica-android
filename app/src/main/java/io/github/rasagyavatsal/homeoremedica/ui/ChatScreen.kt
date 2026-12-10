@@ -39,7 +39,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -61,7 +60,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
@@ -93,6 +91,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -117,7 +116,6 @@ import io.github.rasagyavatsal.homeoremedica.chat.MAX_QUESTION_CHARS
 import io.github.rasagyavatsal.homeoremedica.chat.Message
 import io.github.rasagyavatsal.homeoremedica.chat.MessageStatus
 import java.text.NumberFormat
-import kotlinx.coroutines.launch
 
 // The chat: a navigation drawer of saved chats beside or over a conversation and its composer.
 
@@ -199,10 +197,10 @@ fun ChatScreen(
         null
     }
     val compact = LocalCompact.current
-    // Phones open the modal rail over the chat; wide screens keep it expanded beside it.
-    val rail = if (compact) rememberWideNavigationRailState() else rememberExpandedRail()
-    val scope = rememberCoroutineScope()
-    val closeRail = { if (compact) scope.launch { rail.collapse() } }
+    // Phones open the chats in a panel over the whole screen; wide screens keep the rail expanded beside the chat.
+    val rail = rememberExpandedRail()
+    var panel by rememberSaveable { mutableStateOf(false) }
+    val closeRail = { panel = false }
     var composerHeight by remember { mutableIntStateOf(0) }
     val composerSpace = with(LocalDensity.current) { composerHeight.toDp() }
     val snackbars = remember { SnackbarHostState() }
@@ -238,13 +236,15 @@ fun ChatScreen(
                 onDelete = onDeleteChat,
                 state = rail,
                 footer = footer,
+                open = panel && compact,
+                onClose = closeRail,
             )
         }
         val chat = @Composable { modifier: Modifier ->
             Column(modifier.imePadding()) {
                 ChatTopBar(
                     state.title.ifEmpty { "New chat" },
-                    onMenu = if (compact) ({ scope.launch { rail.expand() } }) else null,
+                    onMenu = if (compact) ({ panel = true }) else null,
                     // A chat with nothing in it is already new.
                     onNewChat = if (compact && state.messages.isNotEmpty()) onNewChat else null,
                 )
@@ -272,8 +272,9 @@ fun ChatScreen(
         }
 
         if (compact) {
-            // A swipe across the chat pulls the rail in, as it did the drawer.
-            chat(Modifier.fillMaxSize().swipeOpens { scope.launch { rail.expand() } })
+            // A swipe across the chat pulls the panel in, as it did the drawer.
+            // Under the open panel, the chat is out of reach of accessibility services too.
+            chat(Modifier.fillMaxSize().swipeOpens { panel = true }.then(if (panel) Modifier.clearAndSetSemantics {} else Modifier))
             chatRail()
         } else {
             Row(Modifier.fillMaxSize()) {

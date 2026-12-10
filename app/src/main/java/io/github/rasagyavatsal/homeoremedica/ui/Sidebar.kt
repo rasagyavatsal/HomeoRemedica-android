@@ -1,5 +1,29 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.foundation.text.input.clearText
@@ -34,7 +58,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.ModalWideNavigationRail
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRail
@@ -87,51 +110,52 @@ fun ChatRail(
     onDelete: (String) -> Unit,
     state: WideNavigationRailState,
     footer: (@Composable () -> Unit)? = null,
+    /** Whether phones' full-screen panel is open, and how it asks to close. */
+    open: Boolean = false,
+    onClose: () -> Unit = {},
 ) {
     val compact = LocalCompact.current
     val search = rememberTextFieldState()
     val query = search.text.toString()
+    // Everything lines up on the 20dp that a rail item keeps before its indicator. Phones' panel keeps it on both
+    // sides; the wide rail is always that much wider than its content, on the end side, so takes it at the start.
+    val margins = if (compact) PaddingValues(horizontal = RailMargin) else PaddingValues(start = RailMargin)
+    val width = if (compact) Modifier.fillMaxWidth() else Modifier.width(RailWidth)
     val header = @Composable {
-        Column(Modifier.width(RailWidth), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(width, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 24.dp, end = 8.dp, top = 8.dp),
+                Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 24.dp, end = if (compact) 4.dp else 0.dp, top = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Brand()
-                // Phones choose the theme in the account sheet.
-                if (!compact) ThemeToggle()
+                // Phones choose the theme in the account sheet, and close the panel here, as it covers the chat.
+                if (compact) {
+                    IconButton(onClose, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Close, contentDescription = "Close chats") }
+                } else {
+                    ThemeToggle()
+                }
             }
-            NewChatButton(onNew, Modifier.padding(horizontal = 20.dp))
+            NewChatButton(onNew, Modifier.padding(margins))
             if (compact && !chats.isNullOrEmpty() || chats != null && chats.size >= SEARCH_FROM) {
-                SearchField(search, Modifier.padding(horizontal = 12.dp))
+                SearchField(search, Modifier.padding(margins))
             }
         }
     }
-    // The modal rail's window gets no navigation bar inset of its own, so its foot takes the app window's.
+    // The foot keeps clear of the navigation bar itself, in the rail and the panel alike.
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // The header goes in with the chats rather than in the rail's header slot, whose gap below it the rail
     // leaves out of its items' height, which would push the foot off the screen.
     val content = @Composable {
-        Column(Modifier.width(RailWidth).fillMaxHeight()) {
+        Column(width.fillMaxHeight()) {
             header()
-            RailChats(chats, query.trim(), activeId, onOpen, onDelete, footer, bottom, Modifier.weight(1f))
+            RailChats(chats, query.trim(), activeId, onOpen, onDelete, footer, bottom, margins, Modifier.weight(1f))
         }
     }
     if (compact) {
-        ModalWideNavigationRail(
-            state = state,
-            hideOnCollapse = true,
-            // The name's row is the rail's top space; the foot pads itself for the navigation bar.
-            windowInsets = RailInsets,
-            contentPadding = PaddingValues(0.dp),
-            modifier = Modifier.semantics { contentDescription = "Chats" },
-            content = {
-                // A window of its own over the chat, whose bars follow the theme.
-                BarsFollowTheme()
-                content()
-            },
-        )
+        ChatPanel(open, onClose) {
+            Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) { content() }
+        }
     } else {
         WideNavigationRail(
             state = state,
@@ -144,10 +168,84 @@ fun ChatRail(
     }
 }
 
+/**
+ * Phones' chats: a panel over the whole screen, as Material's modal rail stops at 360dp. It slides in from the
+ * start edge on the spatial spring as a scrim deepens over the chat, and goes back with the close button, a
+ * drag towards the start edge that follows the finger, or Back, whose predictive gesture draws it aside first.
+ */
+@Composable
+private fun ChatPanel(open: Boolean, onClose: () -> Unit, content: @Composable () -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    val scope = rememberCoroutineScope()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // How far in the panel is: 0 off the screen, 1 covering it, less how far a finger has dragged it back.
+    val shown = remember { Animatable(if (open) 1f else 0f) }
+    var dragged by remember { mutableFloatStateOf(0f) }
+    var width by remember { mutableIntStateOf(0) }
+    val fraction = { (shown.value - dragged).coerceIn(0f, 1f) }
+    LaunchedEffect(open) {
+        shown.animateTo(if (open) 1f else 0f, if (open) motion.defaultSpatialSpec() else motion.fastSpatialSpec())
+    }
+    PredictiveBackHandler(enabled = open) { progress ->
+        try {
+            progress.collect { event -> shown.snapTo(1f - PeekFraction * event.progress) }
+            onClose()
+        } catch (cancelled: CancellationException) {
+            scope.launch { shown.animateTo(1f, motion.fastSpatialSpec()) }
+            throw cancelled
+        }
+    }
+    if (!open && shown.value == 0f) return
+    val scrim = MaterialTheme.colorScheme.scrim
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(scrim, alpha = ScrimAlpha * fraction()) })
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier
+                .fillMaxSize()
+                .onSizeChanged { width = it.width }
+                // The spring's overshoot would open a gap at the start edge, so the panel stops at the edge.
+                .graphicsLayer {
+                    val hidden = (1f - fraction()) * size.width
+                    translationX = if (rtl) hidden else -hidden
+                }
+                .draggable(
+                    // The finger moves the panel as it goes; letting go hands its place back to the spring.
+                    rememberDraggableState { delta ->
+                        if (width > 0) dragged = (dragged - (if (rtl) -delta else delta) / width).coerceIn(0f, shown.value)
+                    },
+                    Orientation.Horizontal,
+                    onDragStopped = { velocity ->
+                        val at = fraction()
+                        shown.snapTo(at)
+                        dragged = 0f
+                        val towardsEdge = if (rtl) velocity > 0 else velocity < 0
+                        if (at < 0.5f || towardsEdge && abs(velocity) > FlingVelocity) onClose()
+                        else shown.animateTo(1f, motion.fastSpatialSpec())
+                    },
+                )
+                .semantics { contentDescription = "Chats" },
+            content = content,
+        )
+    }
+}
+
+/** How far Back's predictive gesture draws the panel aside before it lets go. */
+private const val PeekFraction = 0.1f
+
+/** The scrim over the chat when the panel is fully in, as for Material's modal sheets. */
+private const val ScrimAlpha = 0.32f
+
+/** Pixels a second of a drag towards the start edge that closes the panel wherever it is let go. */
+private const val FlingVelocity = 1000f
+
+/** The side margin of the rail and panel, which Material's rail items keep before their indicators. */
+private val RailMargin = 20.dp
+
 /** The rail's width when expanded, inside Material's range of 220 to 360dp. */
 private val RailWidth = 300.dp
 
-/** The rail's insets, all but the bottom, which [RailChats] keeps clear of the navigation bar itself. */
+/** The wide rail's insets, all but the bottom, which [RailChats] keeps clear of the navigation bar itself. */
 private val RailInsets: WindowInsets
     @Composable get() = WideNavigationRailDefaults.windowInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Start)
 
@@ -166,6 +264,8 @@ private fun RailChats(
     footer: (@Composable () -> Unit)?,
     /** Room at the foot for the navigation bar. */
     bottom: Dp,
+    /** The panel's or rail's side margins, which the chats and the foot line up on. */
+    margins: PaddingValues,
     modifier: Modifier,
 ) {
     val filtered = chats.orEmpty().filter { it.title.contains(search, ignoreCase = true) }
@@ -187,7 +287,8 @@ private fun RailChats(
                     .semantics { liveRegion = LiveRegionMode.Polite },
             )
         } else {
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 8.dp, end = 4.dp, bottom = 16.dp)) {
+            // Each item keeps the margin before its indicator itself; the menu buttons' icons end on the margin.
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(end = if (LocalCompact.current) 8.dp else 0.dp, bottom = 16.dp)) {
                 for (group in groupByAge(filtered)) {
                     item(key = group.label) {
                         Text(
@@ -195,7 +296,7 @@ private fun RailChats(
                             style = MaterialTheme.typography.labelLargeEmphasized,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
-                                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
+                                .padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
                                 .semantics { heading() },
                         )
                     }
@@ -205,7 +306,7 @@ private fun RailChats(
                 }
             }
         }
-        if (footer != null) Box(Modifier.fillMaxWidth().padding(bottom = bottom).padding(12.dp)) { footer() }
+        if (footer != null) Box(Modifier.fillMaxWidth().padding(bottom = bottom).padding(margins).padding(vertical = 12.dp)) { footer() }
     }
 }
 
@@ -261,12 +362,15 @@ private fun SearchField(search: TextFieldState, modifier: Modifier) {
 private fun ChatItem(chat: ChatSummary, active: Boolean, onOpen: () -> Unit, onDelete: () -> Unit) {
     var menu by rememberSaveable { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) {
+        BoxWithConstraints(Modifier.weight(1f)) {
+            // The item measures its label against its own width, not what its icon and padding leave of it, so a
+            // long title would run on under the menu button; this keeps it, and its ellipsis, inside the item.
+            val labelWidth = maxWidth - ItemLabelInset
             WideNavigationRailItem(
                 selected = active,
                 onClick = onOpen,
                 icon = { Icon(if (active) Icons.ChatChosen else Icons.Chat, contentDescription = null) },
-                label = { Text(chat.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = { Text(chat.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = labelWidth)) },
                 railExpanded = true,
                 modifier = Modifier.semantics { onClick(label = "Open chat", action = null) },
             )
@@ -292,6 +396,9 @@ private fun ChatItem(chat: ChatSummary, active: Boolean, onOpen: () -> Unit, onD
         }
     }
 }
+
+/** What a rail item's indicator takes beside its label: its padding at both ends, the icon and the gap after it. */
+private val ItemLabelInset = 64.dp
 
 /** When a chat was last used, as short as its age allows: the time today, the weekday this week, else the date. */
 fun chatTime(
