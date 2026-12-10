@@ -1,5 +1,9 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.layout
 import androidx.compose.animation.Crossfade
 import androidx.compose.material3.ButtonGroupMenuState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -102,7 +106,8 @@ fun Answer(
             }
             val row = @Composable {
                 if (actions != null) {
-                    Box(Modifier.padding(top = if (compact) 4.dp else 8.dp)) { actions(buttons) }
+                    // On phones the first and last icons line up with the answer's text on either side.
+                    Box(if (compact) Modifier.padding(top = 4.dp).bleed(ActionInset) else Modifier.padding(top = 8.dp)) { actions(buttons) }
                 } else if (compact) {
                     // The first icon lines up with the answer's text.
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp).offset(x = -ActionInset), content = buttons)
@@ -125,6 +130,13 @@ fun Answer(
 /** A phone's action icon, and how far it sits in from the edge of its 48dp target. */
 private val ActionIcon = 24.dp
 private val ActionInset = (48.dp - ActionIcon) / 2
+
+/** Widens the content by [inset] on either side, beyond the space it is given, so its edges reach past its own. */
+private fun Modifier.bleed(inset: Dp) = layout { measurable, constraints ->
+    val px = inset.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = px * 2))
+    layout(constraints.constrainWidth(placeable.width - px * 2), placeable.height) { placeable.placeRelative(-px, 0) }
+}
 
 /** How far the conversation's items sit from the screen's sides, which a row that scrolls sideways reaches past. */
 val LocalGutter = compositionLocalOf { 16.dp }
