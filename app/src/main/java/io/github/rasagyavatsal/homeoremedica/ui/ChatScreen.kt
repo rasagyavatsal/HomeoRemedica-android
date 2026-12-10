@@ -1,5 +1,13 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.TextFieldDefaults
@@ -467,8 +475,15 @@ private fun UserMessage(content: String, modifier: Modifier) {
     val foldable = long || open
     BoxWithConstraints(modifier, contentAlignment = Alignment.CenterEnd) {
         val bubble = Modifier.widthIn(max = maxWidth * 0.85f)
+        val motion = MaterialTheme.motionScheme
+        // The chevron turns, and the bubble grows and shrinks, on the spatial spring as the question opens and folds.
+        val turn by animateFloatAsState(if (open) 180f else 0f, motion.defaultSpatialSpec(), label = "chevron")
         val text = @Composable {
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = if (foldable) 6.dp else 14.dp)) {
+            Column(
+                Modifier
+                    .animateContentSize(motion.defaultSpatialSpec())
+                    .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = if (foldable) 6.dp else 14.dp),
+            ) {
                 SelectionContainer {
                     Text(
                         content,
@@ -485,7 +500,7 @@ private fun UserMessage(content: String, modifier: Modifier) {
                     Icon(
                         Icons.ExpandMore,
                         contentDescription = null,
-                        Modifier.align(Alignment.End).offset(x = 6.dp).size(20.dp).rotate(if (open) 180f else 0f),
+                        Modifier.align(Alignment.End).offset(x = 6.dp).size(20.dp).rotate(turn),
                     )
                 }
             }
@@ -576,7 +591,15 @@ private fun Progress(label: String, modifier: Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LoadingIndicator(Modifier.size(48.dp).offset(x = (-4).dp))
-        Text(label, style = MaterialTheme.typography.bodyLargeEmphasized, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Each step's words fade through to the next, on the effects spring.
+        val motion = MaterialTheme.motionScheme
+        AnimatedContent(
+            label,
+            transitionSpec = { fadeIn(motion.defaultEffectsSpec()).togetherWith(fadeOut(motion.fastEffectsSpec())) },
+            label = "progress",
+        ) { shown ->
+            Text(shown, style = MaterialTheme.typography.bodyLargeEmphasized, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -653,7 +676,17 @@ private fun Composer(state: ChatState, onDraftChange: (String) -> Unit, onSubmit
             )
         },
         trailingIcon = {
-            Box(Modifier.padding(end = 4.dp)) { if (state.busy) StopButton(onStop) else SendButton(canSend, onSubmit) }
+            // Send and stop trade places by scaling through each other, on the spatial spring.
+            val motion = MaterialTheme.motionScheme
+            AnimatedContent(
+                state.busy,
+                Modifier.padding(end = 4.dp),
+                transitionSpec = {
+                    (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.6f))
+                        .togetherWith(fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.6f))
+                },
+                label = "send",
+            ) { busy -> if (busy) StopButton(onStop) else SendButton(canSend, onSubmit) }
         },
         // A count of what is left, once the question nears its limit.
         supportingText = if (state.draft.length >= COUNTER_FROM) {

@@ -1,5 +1,6 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.material3.ButtonGroupMenuState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.Badge
@@ -211,7 +212,10 @@ private fun ActionButton(
         interactionSource = interactions,
         modifier = modifier.semantics { onClick(label = label, action = null) },
     ) {
-        Icon(icon, contentDescription = description, Modifier.size(if (compact) ActionIcon else 20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        // A new icon, such as the tick once copied, fades through the old one on the effects spring.
+        Crossfade(icon, animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(), label = "action") { shown ->
+            Icon(shown, contentDescription = description, Modifier.size(if (compact) ActionIcon else 20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
