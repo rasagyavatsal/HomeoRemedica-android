@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -195,7 +199,9 @@ private fun ChatPanel(open: Boolean, onClose: () -> Unit, content: @Composable (
             throw cancelled
         }
     }
-    if (!open && shown.value == 0f) return
+    // The panel stays composed while it is away, as Material's drawers do, so opening it starts its slide at
+    // once rather than after composing every chat; the spring is read only where the panel is drawn.
+    val away by remember { derivedStateOf { shown.value == 0f } }
     val scrim = MaterialTheme.colorScheme.scrim
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().drawBehind { drawRect(scrim, alpha = ScrimAlpha * fraction()) })
@@ -204,10 +210,12 @@ private fun ChatPanel(open: Boolean, onClose: () -> Unit, content: @Composable (
             modifier = Modifier
                 .fillMaxSize()
                 .onSizeChanged { width = it.width }
-                // The spring's overshoot would open a gap at the start edge, so the panel stops at the edge.
+                // The spring's overshoot would open a gap at the start edge, so the panel stops at the edge. Moved
+                // off the screen, it takes no touches either.
                 .graphicsLayer {
                     val hidden = (1f - fraction()) * size.width
                     translationX = if (rtl) hidden else -hidden
+                    alpha = if (fraction() == 0f) 0f else 1f
                 }
                 .draggable(
                     // The finger moves the panel as it goes; letting go hands its place back to the spring.
@@ -215,6 +223,7 @@ private fun ChatPanel(open: Boolean, onClose: () -> Unit, content: @Composable (
                         if (width > 0) dragged = (dragged - (if (rtl) -delta else delta) / width).coerceIn(0f, shown.value)
                     },
                     Orientation.Horizontal,
+                    enabled = open,
                     onDragStopped = { velocity ->
                         val at = fraction()
                         shown.snapTo(at)
@@ -224,7 +233,10 @@ private fun ChatPanel(open: Boolean, onClose: () -> Unit, content: @Composable (
                         else shown.animateTo(1f, motion.fastSpatialSpec())
                     },
                 )
-                .semantics { contentDescription = "Chats" },
+                // Closed, it is out of reach of accessibility services and of keyboard focus.
+                .then(if (open) Modifier.semantics { contentDescription = "Chats" } else Modifier.clearAndSetSemantics {})
+                .focusProperties { onEnter = { if (!open || away) cancelFocusChange() } }
+                .focusGroup(),
             content = content,
         )
     }
