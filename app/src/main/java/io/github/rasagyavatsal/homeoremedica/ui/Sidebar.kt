@@ -1,5 +1,9 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animate
 import androidx.compose.runtime.Stable
 import androidx.activity.compose.PredictiveBackHandler
@@ -296,25 +300,35 @@ private fun RailChats(
         filtered.isEmpty() -> "No chats match “$search”."
         else -> null
     }
+    // The line saying there are none and the list fade through each other on the effects springs.
+    val motion = MaterialTheme.motionScheme
+    var shownEmpty by remember { mutableStateOf("") }
+    if (empty != null) shownEmpty = empty
     Column(modifier.fillMaxWidth()) {
-        if (empty != null) {
-            Text(
-                empty,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 24.dp, vertical = 16.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        } else {
+        AnimatedContent(
+            empty != null,
+            Modifier.weight(1f),
+            transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) },
+            label = "chats",
+        ) { none ->
+            if (none) {
+                Text(
+                    shownEmpty,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 24.dp, vertical = 16.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                return@AnimatedContent
+            }
             // Each item keeps the margin before its indicator itself; the menu buttons' icons end on the margin.
             // Chats added, removed or moved to another day fade and slide into place on Material's springs.
-            val motion = MaterialTheme.motionScheme
             val fadeIn = motion.defaultEffectsSpec<Float>()
             val place = motion.defaultSpatialSpec<IntOffset>()
             val fadeOut = motion.fastEffectsSpec<Float>()
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(end = if (LocalCompact.current) 8.dp else 0.dp, bottom = 16.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(end = if (LocalCompact.current) 8.dp else 0.dp, bottom = 16.dp)) {
                 for (group in groupByAge(filtered)) {
                     item(key = group.label) {
                         Text(
