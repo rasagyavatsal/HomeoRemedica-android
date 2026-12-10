@@ -9,6 +9,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import android.os.Build
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -170,9 +173,46 @@ private fun ColorScheme.lerp(other: ColorScheme, fraction: Float): ColorScheme {
 
 /**
  * Material's type scale in the system's sans face, with its emphasized styles for what leads a screen; the name
- * uses [Fonts.brand].
+ * uses [Fonts.brand]. Typography() leaves each emphasized style equal to its baseline one, so they are spelled
+ * out here with Material 3 Expressive's weights: medium for display, headline, title large and body, bold for
+ * the smaller titles and the labels.
  */
-private val Typography = Typography()
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val Typography = Typography().let { base ->
+    fun TextStyle.weighted(weight: FontWeight) = copy(fontWeight = weight)
+    Typography(
+        displayLarge = base.displayLarge,
+        displayMedium = base.displayMedium,
+        displaySmall = base.displaySmall,
+        headlineLarge = base.headlineLarge,
+        headlineMedium = base.headlineMedium,
+        headlineSmall = base.headlineSmall,
+        titleLarge = base.titleLarge,
+        titleMedium = base.titleMedium,
+        titleSmall = base.titleSmall,
+        bodyLarge = base.bodyLarge,
+        bodyMedium = base.bodyMedium,
+        bodySmall = base.bodySmall,
+        labelLarge = base.labelLarge,
+        labelMedium = base.labelMedium,
+        labelSmall = base.labelSmall,
+        displayLargeEmphasized = base.displayLarge.weighted(FontWeight.Medium),
+        displayMediumEmphasized = base.displayMedium.weighted(FontWeight.Medium),
+        displaySmallEmphasized = base.displaySmall.weighted(FontWeight.Medium),
+        headlineLargeEmphasized = base.headlineLarge.weighted(FontWeight.Medium),
+        headlineMediumEmphasized = base.headlineMedium.weighted(FontWeight.Medium),
+        headlineSmallEmphasized = base.headlineSmall.weighted(FontWeight.Medium),
+        titleLargeEmphasized = base.titleLarge.weighted(FontWeight.Medium),
+        titleMediumEmphasized = base.titleMedium.weighted(FontWeight.Bold),
+        titleSmallEmphasized = base.titleSmall.weighted(FontWeight.Bold),
+        bodyLargeEmphasized = base.bodyLarge.weighted(FontWeight.Medium),
+        bodyMediumEmphasized = base.bodyMedium.weighted(FontWeight.Medium),
+        bodySmallEmphasized = base.bodySmall.weighted(FontWeight.Medium),
+        labelLargeEmphasized = base.labelLarge.weighted(FontWeight.Bold),
+        labelMediumEmphasized = base.labelMedium.weighted(FontWeight.Bold),
+        labelSmallEmphasized = base.labelSmall.weighted(FontWeight.Bold),
+    )
+}
 
 /** Material 3 Expressive's spring motion, which every component and the app's own animations follow. */
 private val Motion = MotionScheme.expressive()
