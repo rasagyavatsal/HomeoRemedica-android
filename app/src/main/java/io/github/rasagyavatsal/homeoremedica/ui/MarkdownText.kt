@@ -242,9 +242,12 @@ private fun citations(inlines: List<Inline>): Set<Int> = buildSet {
 
 private fun annotate(inlines: List<Inline>, colors: ColorScheme, links: Boolean): AnnotatedString = buildAnnotatedString {
     fun append(inlines: List<Inline>) {
-        for (inline in inlines) {
+        for ((index, inline) in inlines.withIndex()) {
             when (inline) {
-                is Inline.Text -> append(inline.text)
+                // A citation keeps to the line of the word before it, so it never starts a line on its own.
+                is Inline.Text -> append(
+                    if (inlines.getOrNull(index + 1) is Inline.Citation && inline.text.endsWith(' ')) inline.text.dropLast(1) + '\u00A0' else inline.text,
+                )
                 is Inline.Emphasis -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(inline.children) }
                 is Inline.Strong -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(inline.children) }
                 is Inline.Code -> withStyle(SpanStyle(fontFamily = Fonts.mono, fontSize = 0.8.em, background = colors.surfaceContainerHigh)) {
