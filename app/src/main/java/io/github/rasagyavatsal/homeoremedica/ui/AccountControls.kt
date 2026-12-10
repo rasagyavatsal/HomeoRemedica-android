@@ -200,7 +200,7 @@ private fun AccountMenu(
                         Text(label, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (actions.isNotEmpty()) SegmentedActions(actions) { close() }
-                    ThemePicker(Modifier.padding(horizontal = 8.dp))
+                    ThemePicker()
                     DynamicColorSwitch()
                     SegmentedActions(legal) { close() }
                     Version(Modifier.padding(top = 4.dp))
