@@ -1,5 +1,6 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -349,8 +350,16 @@ fun ChatScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChatTopBar(title: String, onMenu: (() -> Unit)?, onNewChat: (() -> Unit)?) {
+    val motion = MaterialTheme.motionScheme
+    // A new title, such as a new chat's question, fades through the old one on the effects springs.
     val heading = @Composable {
-        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+        AnimatedContent(
+            title,
+            transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) },
+            label = "title",
+        ) { shown ->
+            Text(shown, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+        }
     }
     val colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
     if (onMenu == null) {
@@ -369,9 +378,21 @@ private fun ChatTopBar(title: String, onMenu: (() -> Unit)?, onNewChat: (() -> U
         titleHorizontalAlignment = Alignment.CenterHorizontally,
         navigationIcon = { IconButton(onMenu, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Menu, contentDescription = "Open chats") } },
         actions = {
-            // The screen's main action stands out in a tonal container.
-            if (onNewChat != null) {
-                FilledTonalIconButton(onNewChat, shapes = IconButtonDefaults.shapes(), modifier = Modifier.padding(end = 4.dp)) {
+            // The screen's main action stands out in a tonal container, and grows in and out on the fast springs
+            // as a chat starts and a new one opens; leaving, it keeps its last action but no longer takes a tap.
+            var newChat by remember { mutableStateOf(onNewChat) }
+            if (onNewChat != null) newChat = onNewChat
+            AnimatedVisibility(
+                onNewChat != null,
+                enter = scaleIn(motion.fastSpatialSpec(), initialScale = 0.6f) + fadeIn(motion.fastEffectsSpec()),
+                exit = scaleOut(motion.fastSpatialSpec(), targetScale = 0.6f) + fadeOut(motion.fastEffectsSpec()),
+            ) {
+                FilledTonalIconButton(
+                    { newChat?.invoke() },
+                    shapes = IconButtonDefaults.shapes(),
+                    enabled = onNewChat != null,
+                    modifier = Modifier.padding(end = 4.dp),
+                ) {
                     Icon(Icons.NewChat, contentDescription = "New chat")
                 }
             }
