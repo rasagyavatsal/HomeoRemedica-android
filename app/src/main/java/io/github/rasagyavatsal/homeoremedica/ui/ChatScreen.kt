@@ -89,11 +89,6 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -209,6 +204,7 @@ fun ChatScreen(
     val rail = rememberExpandedRail()
     var panel by rememberSaveable { mutableStateOf(false) }
     val closeRail = { panel = false }
+    val pull = remember { PanelPull() }
     var composerHeight by remember { mutableIntStateOf(0) }
     val composerSpace = with(LocalDensity.current) { composerHeight.toDp() }
     val snackbars = remember { SnackbarHostState() }
@@ -246,6 +242,7 @@ fun ChatScreen(
                 footer = footer,
                 open = panel && compact,
                 onClose = closeRail,
+                pull = pull,
             )
         }
         val chat = @Composable { modifier: Modifier ->
@@ -282,7 +279,7 @@ fun ChatScreen(
         if (compact) {
             // A swipe across the chat pulls the panel in, as it did the drawer.
             // Under the open panel, the chat is out of reach of accessibility services too.
-            chat(Modifier.fillMaxSize().swipeOpens { panel = true }.then(if (panel) Modifier.clearAndSetSemantics {} else Modifier))
+            chat(Modifier.fillMaxSize().pullsPanelOpen(pull, enabled = !panel) { panel = true }.then(if (panel) Modifier.clearAndSetSemantics {} else Modifier))
             chatRail()
         } else {
             Row(Modifier.fillMaxSize()) {
@@ -343,29 +340,6 @@ fun ChatScreen(
                 .widthIn(max = 640.dp),
         )
     }
-}
-
-/** Calls [onOpen] when a finger drags across this towards the end, past the touch slop and 48dp more. */
-@Composable
-private fun Modifier.swipeOpens(onOpen: () -> Unit): Modifier {
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    return pointerInput(onOpen, rtl) { swipes(rtl, onOpen) }
-}
-
-private suspend fun PointerInputScope.swipes(rtl: Boolean, onOpen: () -> Unit) {
-    val threshold = 48.dp.toPx()
-    var dragged = 0f
-    detectHorizontalDragGestures(
-        onDragStart = { dragged = 0f },
-        onHorizontalDrag = { change, amount ->
-            dragged += if (rtl) -amount else amount
-            if (dragged > threshold) {
-                change.consume()
-                dragged = Float.NEGATIVE_INFINITY
-                onOpen()
-            }
-        },
-    )
 }
 
 /**

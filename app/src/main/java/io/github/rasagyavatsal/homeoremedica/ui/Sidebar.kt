@@ -1,5 +1,7 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.animation.core.animate
+import androidx.compose.runtime.Stable
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.Orientation
@@ -118,6 +120,8 @@ fun ChatRail(
     /** Whether phones' full-screen panel is open, and how it asks to close. */
     open: Boolean = false,
     onClose: () -> Unit = {},
+    /** How far a swipe across the chat has pulled phones' panel open. */
+    pull: PanelPull = remember { PanelPull() },
 ) {
     val compact = LocalCompact.current
     val search = rememberTextFieldState()
@@ -158,7 +162,7 @@ fun ChatRail(
         }
     }
     if (compact) {
-        ChatPanel(open, onClose) {
+        ChatPanel(open, onClose, pull) {
             Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) { content() }
         }
     } else {
@@ -179,7 +183,7 @@ fun ChatRail(
  * drag towards the start edge that follows the finger, or Back, whose predictive gesture draws it aside first.
  */
 @Composable
-private fun ChatPanel(open: Boolean, onClose: () -> Unit, content: @Composable () -> Unit) {
+private fun ChatPanel(open: Boolean, onClose: () -> Unit, pull: PanelPull, content: @Composable () -> Unit) {
     val motion = MaterialTheme.motionScheme
     val scope = rememberCoroutineScope()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -187,8 +191,12 @@ private fun ChatPanel(open: Boolean, onClose: () -> Unit, content: @Composable (
     val shown = remember { Animatable(if (open) 1f else 0f) }
     var dragged by remember { mutableFloatStateOf(0f) }
     var width by remember { mutableIntStateOf(0) }
-    val fraction = { (shown.value - dragged).coerceIn(0f, 1f) }
+    // A swipe across the chat pulls it in with the finger before it opens.
+    val fraction = { maxOf((shown.value - dragged).coerceIn(0f, 1f), pull.fraction) }
     LaunchedEffect(open) {
+        // Opened by a swipe, it carries on from where the finger let go.
+        if (open && pull.fraction > shown.value) shown.snapTo(pull.fraction)
+        pull.fraction = 0f
         shown.animateTo(if (open) 1f else 0f, if (open) motion.defaultSpatialSpec() else motion.fastSpatialSpec())
     }
     PredictiveBackHandler(enabled = open) { progress ->
@@ -327,6 +335,38 @@ private fun RailChats(
         }
         if (footer != null) Box(Modifier.fillMaxWidth().padding(bottom = bottom).padding(margins).padding(vertical = 12.dp)) { footer() }
     }
+}
+
+/** How far a swipe across the chat has pulled phones' chats panel open, from 0 to 1, before it opens. */
+@Stable
+class PanelPull {
+    var fraction by mutableFloatStateOf(0f)
+}
+
+/**
+ * Lets a horizontal swipe across this pull phones' chats panel open with the finger: let go past halfway, or with
+ * a fling towards the end, and it opens through [onOpen]; otherwise it slides back on the fast spatial spring.
+ */
+@Composable
+fun Modifier.pullsPanelOpen(pull: PanelPull, enabled: Boolean, onOpen: () -> Unit): Modifier {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val motion = MaterialTheme.motionScheme
+    var width by remember { mutableIntStateOf(0) }
+    return onSizeChanged { width = it.width }.draggable(
+        rememberDraggableState { delta ->
+            if (width > 0) pull.fraction = (pull.fraction + (if (rtl) -delta else delta) / width).coerceIn(0f, 1f)
+        },
+        Orientation.Horizontal,
+        enabled = enabled,
+        onDragStopped = { velocity ->
+            val towardsEnd = if (rtl) velocity < 0 else velocity > 0
+            if (pull.fraction > 0.5f || pull.fraction > 0f && towardsEnd && abs(velocity) > FlingVelocity) {
+                onOpen()
+            } else {
+                animate(pull.fraction, 0f, animationSpec = motion.fastSpatialSpec()) { value, _ -> pull.fraction = value }
+            }
+        },
+    )
 }
 
 /**
