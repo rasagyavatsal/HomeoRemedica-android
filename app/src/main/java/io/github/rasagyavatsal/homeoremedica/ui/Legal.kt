@@ -1,8 +1,6 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
 import io.github.rasagyavatsal.homeoremedica.ui.theme.themeFade
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -223,7 +221,7 @@ private val Terms = listOf(
 @Composable
 fun LegalPage(page: LegalPageName, onOpen: (LegalPageName) -> Unit, onClose: () -> Unit) {
     // A full-screen dialog, so it opens over whatever opened it: the chats rail, the sign-in page or a notice.
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    FullScreenDialog(onClose) { close ->
         BarsFollowTheme()
         val colors = MaterialTheme.colorScheme
         val links = Links(colors, onOpen)
@@ -241,7 +239,7 @@ fun LegalPage(page: LegalPageName, onOpen: (LegalPageName) -> Unit, onClose: () 
                 LargeFlexibleTopAppBar(
                     title = { Text(page.title, modifier = Modifier.semantics { heading() }) },
                     scrollBehavior = bar,
-                    navigationIcon = { IconButton(onClose, shapes = IconButtonDefaults.shapes()) { Icon(Icons.ArrowLeft, contentDescription = "Back to HomeoRemedica") } },
+                    navigationIcon = { IconButton(close, shapes = IconButtonDefaults.shapes()) { Icon(Icons.ArrowLeft, contentDescription = "Back to HomeoRemedica") } },
                     actions = { if (!compact) ThemeToggle() },
                 )
             },

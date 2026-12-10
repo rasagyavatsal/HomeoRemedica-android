@@ -1,5 +1,26 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.launch
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.Animatable
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.BackEventCompat
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -64,7 +85,7 @@ fun TaskPage(title: String, onClose: () -> Unit, header: @Composable () -> Unit,
         }
         return
     }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    FullScreenDialog(onClose) { close ->
         // It draws under the system bars, which take their icons' colour from this window, not the app's.
         BarsFollowTheme()
         Scaffold(
@@ -77,7 +98,7 @@ fun TaskPage(title: String, onClose: () -> Unit, header: @Composable () -> Unit,
                     title = {},
                     subtitle = {},
                     navigationIcon = {
-                        IconButton(onClose, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Close, contentDescription = "Close") }
+                        IconButton(close, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Close, contentDescription = "Close") }
                     },
                     windowInsets = TopAppBarDefaults.windowInsets,
                 )
@@ -103,3 +124,72 @@ fun TaskPage(title: String, onClose: () -> Unit, header: @Composable () -> Unit,
         }
     }
 }
+
+/**
+ * A full-screen dialog in Material's motion: it rises in on the default spatial spring, follows a back gesture as
+ * Material's predictive back does for full-screen surfaces, shrinking, shifting with the gesture and rounding its
+ * corners, and falls away on the fast spring once closed. [content] is given the way to close it with that motion.
+ */
+@Composable
+fun FullScreenDialog(onClose: () -> Unit, content: @Composable (close: () -> Unit) -> Unit) {
+    var closing by remember { mutableStateOf(false) }
+    val leave = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    val motion = MaterialTheme.motionScheme
+    val close: () -> Unit = {
+        if (!closing) {
+            closing = true
+            scope.launch {
+                leave.animateTo(0f, motion.fastSpatialSpec())
+                onClose()
+            }
+        }
+    }
+    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // The window's own animation gives way to the springs below.
+        val view = LocalView.current
+        SideEffect {
+            generateSequence(view.parent) { it.parent }.filterIsInstance<DialogWindowProvider>().firstOrNull()?.window?.setWindowAnimations(0)
+        }
+        val enter = remember { Animatable(0f) }
+        LaunchedEffect(Unit) { enter.animateTo(1f, motion.defaultSpatialSpec()) }
+        // How far a back gesture has gone, and from which edge.
+        var back by remember { mutableFloatStateOf(0f) }
+        var fromLeft by remember { mutableStateOf(true) }
+        PredictiveBackHandler(enabled = !closing) { progress ->
+            try {
+                progress.collect { event ->
+                    fromLeft = event.swipeEdge == BackEventCompat.EDGE_LEFT
+                    back = event.progress
+                }
+                close()
+            } catch (cancelled: CancellationException) {
+                scope.launch { animate(back, 0f, animationSpec = motion.fastSpatialSpec()) { value, _ -> back = value } }
+                throw cancelled
+            }
+        }
+        val corner = with(LocalDensity.current) { BackCorner.toPx() }
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                val shown = (enter.value * leave.value).coerceIn(0f, 1f)
+                alpha = shown
+                // In from, and out to, a little below where it rests.
+                translationY = (1f - shown) * RiseFraction * size.height
+                val scale = 1f - BackScale * back
+                scaleX = scale
+                scaleY = scale
+                // It follows the finger, to at most a twentieth of the width less 8dp.
+                translationX = back * (size.width / 20f - 8.dp.toPx()).coerceAtLeast(0f) * if (fromLeft) 1f else -1f
+                shape = RoundedCornerShape(corner * back)
+                clip = back > 0f
+            },
+        ) { content(close) }
+    }
+}
+
+/** How far a full-screen dialog rises in from, as a share of its height. */
+private const val RiseFraction = 0.06f
+
+/** How much a full-screen dialog shrinks, and how round its corners grow, as a back gesture completes. */
+private const val BackScale = 0.1f
+private val BackCorner = 28.dp
