@@ -85,6 +85,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.rasagyavatsal.homeoremedica.chat.ChatSummary
 import java.time.Instant
@@ -300,6 +301,11 @@ private fun RailChats(
             )
         } else {
             // Each item keeps the margin before its indicator itself; the menu buttons' icons end on the margin.
+            // Chats added, removed or moved to another day fade and slide into place on Material's springs.
+            val motion = MaterialTheme.motionScheme
+            val fadeIn = motion.defaultEffectsSpec<Float>()
+            val place = motion.defaultSpatialSpec<IntOffset>()
+            val fadeOut = motion.fastEffectsSpec<Float>()
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(end = if (LocalCompact.current) 8.dp else 0.dp, bottom = 16.dp)) {
                 for (group in groupByAge(filtered)) {
                     item(key = group.label) {
@@ -308,12 +314,13 @@ private fun RailChats(
                             style = MaterialTheme.typography.labelLargeEmphasized,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
+                                .animateItem(fadeIn, place, fadeOut)
                                 .padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
                                 .semantics { heading() },
                         )
                     }
                     items(group.chats, key = { it.id }) { chat ->
-                        ChatItem(chat, chat.id == activeId, onOpen = { onOpen(chat.id) }, onDelete = { onDelete(chat.id) })
+                        ChatItem(chat, chat.id == activeId, onOpen = { onOpen(chat.id) }, onDelete = { onDelete(chat.id) }, Modifier.animateItem(fadeIn, place, fadeOut))
                     }
                 }
             }
@@ -371,9 +378,9 @@ private fun SearchField(search: TextFieldState, modifier: Modifier) {
  * offers to delete it, which the snackbar that follows can undo.
  */
 @Composable
-private fun ChatItem(chat: ChatSummary, active: Boolean, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun ChatItem(chat: ChatSummary, active: Boolean, onOpen: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     var menu by rememberSaveable { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         BoxWithConstraints(Modifier.weight(1f)) {
             // The item measures its label against its own width, not what its icon and padding leave of it, so a
             // long title would run on under the menu button; this keeps it, and its ellipsis, inside the item.
