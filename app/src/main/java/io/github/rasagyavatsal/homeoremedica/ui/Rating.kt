@@ -241,7 +241,8 @@ fun AnswerFeedback(
         } else {
             if (next != rating) onRate(next)
             if (!shown) {
-                draft = comment.orEmpty()
+                // A new rating starts a new comment: the saved one goes with the rating it explained.
+                draft = if (next == rating) comment.orEmpty() else ""
                 sent = 0
             }
             if (compact) asking = next else open = true
@@ -368,7 +369,16 @@ private fun ReasonChip(text: String, chosen: Boolean, modifier: Modifier, onClic
         selected = chosen,
         onClick = onClick,
         label = { Text(text) },
-        leadingIcon = if (chosen) ({ Icon(Icons.Check, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+        // The check grows in on the spatial spring, so the chips after it slide over rather than jump.
+        leadingIcon = {
+            AnimatedVisibility(
+                chosen,
+                enter = expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                exit = shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+            ) {
+                Icon(Icons.Check, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize))
+            }
+        },
         modifier = modifier,
     )
 }
