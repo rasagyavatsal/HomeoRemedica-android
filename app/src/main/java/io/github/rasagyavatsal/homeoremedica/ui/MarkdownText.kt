@@ -1,5 +1,8 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.foundation.shape.CircleShape
@@ -184,11 +187,16 @@ private fun InlineText(
         annotate(inlines, colors, links).let { if (uppercase) it.toUpperCase() else it }
     }
     val numbers = remember(inlines) { citations(inlines) }
+    // Each chip is as wide as its number set in the badge's own type, plus the badge's padding and the 2dp and 1dp
+    // margins beside it, so no digit wraps out of sight whatever the font or its scale.
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val badge = CitationStyle
     val chips = numbers.associate { number ->
-        val digits = number.toString().length
+        val digits = measurer.measure(number.toString(), badge, maxLines = 1, softWrap = false).size.width
+        val width = with(density) { (maxOf(digits.toDp() + BadgePadding * 2, BadgeMinWidth) + 3.dp).toSp() }
         "$CITATION_PREFIX$number" to InlineTextContent(
-            // A 19sp chip wide enough for its digits, with 2dp and 1dp side margins.
-            Placeholder(width = (maxOf(19f, 10f + digits * 6.5f) + 3f).sp, height = 19.sp, PlaceholderVerticalAlign.TextCenter),
+            Placeholder(width = width, height = 19.sp, PlaceholderVerticalAlign.TextCenter),
         ) { CitationChip(number, onCitation, label(number)) }
     }
     BasicText(text, style = style, inlineContent = chips)
@@ -207,10 +215,18 @@ private fun CitationChip(number: Int, onCitation: (Int) -> Unit, description: St
             containerColor = colors.secondaryContainer,
             contentColor = colors.onSecondaryContainer,
         ) {
-            Text(number.toString(), style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"))
+            // Measured without a limit: some system fonts drop the last digit of text laid out to exactly fill its width.
+            Text(number.toString(), style = CitationStyle, maxLines = 1, softWrap = false, modifier = Modifier.wrapContentWidth(unbounded = true))
         }
     }
 }
+
+/** A citation's number: Material's small label with figures of one width. */
+private val CitationStyle: TextStyle @Composable get() = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
+
+/** Material's badge with a number in it: its padding either side, and its narrowest. */
+private val BadgePadding = 4.dp
+private val BadgeMinWidth = 16.dp
 
 private fun citations(inlines: List<Inline>): Set<Int> = buildSet {
     for (inline in inlines) {
