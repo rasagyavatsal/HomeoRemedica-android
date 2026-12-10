@@ -1,5 +1,9 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.BottomSheetDefaults
+import io.github.rasagyavatsal.homeoremedica.ui.theme.themeFade
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.onClick
@@ -186,11 +190,22 @@ private fun AccountMenu(
             val sheet = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
             val scope = rememberCoroutineScope()
             val close = { scope.launch { sheet.hide() }.invokeOnCompletion { open = false } }
-            ModalBottomSheet({ open = false }, sheetState = sheet, modifier = Modifier.semantics { paneTitle = "Account" }) {
-                // The theme picker below can change the theme while the sheet is open.
+            // The theme picker below can change the theme while the sheet is open, so all that the sheet draws, its
+            // drag handle and the space for the navigation bar too, fades over the change.
+            ModalBottomSheet(
+                { open = false },
+                sheetState = sheet,
+                modifier = Modifier.semantics { paneTitle = "Account" },
+                dragHandle = { Box(Modifier.fillMaxWidth().themeFade(BottomSheetDefaults.ContainerColor), contentAlignment = Alignment.Center) { BottomSheetDefaults.DragHandle() } },
+                contentWindowInsets = { WindowInsets(0) },
+            ) {
                 BarsFollowTheme()
                 Column(
-                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    Modifier
+                        .fillMaxWidth()
+                        .themeFade(BottomSheetDefaults.ContainerColor)
+                        .windowInsetsPadding(BottomSheetDefaults.windowInsets)
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     ListItem(

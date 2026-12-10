@@ -1,6 +1,23 @@
 package io.github.rasagyavatsal.homeoremedica.ui.theme
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -128,49 +145,6 @@ private fun colorSchemes(dynamic: Boolean): Pair<ColorScheme, ColorScheme> {
 /** The colour behind the app's window before Compose draws, for [dark] or light. */
 fun windowBackground(dark: Boolean): Color = if (dark) DarkScheme.surface else LightScheme.surface
 
-/** Every role of the scheme part way from this ([fraction] 0) to [other] (1), for the theme's crossfade. */
-private fun ColorScheme.lerp(other: ColorScheme, fraction: Float): ColorScheme {
-    fun mix(role: ColorScheme.() -> Color) = androidx.compose.ui.graphics.lerp(role(), other.role(), fraction)
-    return copy(
-        primary = mix { primary },
-        onPrimary = mix { onPrimary },
-        primaryContainer = mix { primaryContainer },
-        onPrimaryContainer = mix { onPrimaryContainer },
-        inversePrimary = mix { inversePrimary },
-        secondary = mix { secondary },
-        onSecondary = mix { onSecondary },
-        secondaryContainer = mix { secondaryContainer },
-        onSecondaryContainer = mix { onSecondaryContainer },
-        tertiary = mix { tertiary },
-        onTertiary = mix { onTertiary },
-        tertiaryContainer = mix { tertiaryContainer },
-        onTertiaryContainer = mix { onTertiaryContainer },
-        background = mix { background },
-        onBackground = mix { onBackground },
-        surface = mix { surface },
-        onSurface = mix { onSurface },
-        surfaceVariant = mix { surfaceVariant },
-        onSurfaceVariant = mix { onSurfaceVariant },
-        surfaceTint = mix { surfaceTint },
-        inverseSurface = mix { inverseSurface },
-        inverseOnSurface = mix { inverseOnSurface },
-        error = mix { error },
-        onError = mix { onError },
-        errorContainer = mix { errorContainer },
-        onErrorContainer = mix { onErrorContainer },
-        outline = mix { outline },
-        outlineVariant = mix { outlineVariant },
-        scrim = mix { scrim },
-        surfaceBright = mix { surfaceBright },
-        surfaceDim = mix { surfaceDim },
-        surfaceContainer = mix { surfaceContainer },
-        surfaceContainerHigh = mix { surfaceContainerHigh },
-        surfaceContainerHighest = mix { surfaceContainerHighest },
-        surfaceContainerLow = mix { surfaceContainerLow },
-        surfaceContainerLowest = mix { surfaceContainerLowest },
-    )
-}
-
 /**
  * Material's type scale in the system's sans face, with its emphasized styles for what leads a screen; the name
  * uses [Fonts.brand]. Typography() leaves each emphasized style equal to its baseline one, so they are spelled
@@ -217,6 +191,9 @@ private val Typography = Typography().let { base ->
 /** Material 3 Expressive's spring motion, which every component and the app's own animations follow. */
 private val Motion = MotionScheme.expressive()
 
+/** Material's shape scale, made once so the theme hands its readers the same one each time. */
+private val AppShapes = Shapes()
+
 /** The colour theme: the system's, or one the reader chose. */
 enum class ThemeChoice(val key: String, val label: String) {
     System("system", "System theme"),
@@ -249,13 +226,80 @@ val LocalThemeControl = staticCompositionLocalOf { ThemeControl(ThemeChoice.Syst
  */
 @Composable
 fun HomeoRemedicaTheme(dark: Boolean = isSystemInDarkTheme(), dynamic: Boolean = false, content: @Composable () -> Unit) {
-    // A change of theme crossfades every colour, on the slow effects spring.
-    val fraction by animateFloatAsState(if (dark) 1f else 0f, Motion.slowEffectsSpec(), label = "theme")
     val schemes = colorSchemes(dynamic)
-    val scheme = when (fraction) {
-        0f -> schemes.first
-        1f -> schemes.second
-        else -> schemes.first.lerp(schemes.second, fraction)
+    MaterialExpressiveTheme(
+        colorScheme = if (dark) schemes.second else schemes.first,
+        motionScheme = Motion,
+        shapes = AppShapes,
+        typography = Typography,
+        content = content,
+    )
+}
+
+/**
+ * Crossfades a change of theme: [change] takes a picture of each window drawn with [Modifier.themeFade], makes the
+ * change, which is then drawn once, and fades the pictures out over it on the slow effects spring. Blending the
+ * colours themselves would recompose and redraw the whole app on every frame of the fade.
+ */
+@Stable
+class ThemeFade internal constructor(private val scope: CoroutineScope) {
+    private val layers = mutableListOf<GraphicsLayer>()
+    private var pictures by mutableStateOf<Map<GraphicsLayer, ImageBitmap>>(emptyMap())
+    private val cover = Animatable(0f)
+    private var fading: Job? = null
+    // Changes not yet made, which a change made while the pictures are taken carries along with its own.
+    private val pending = mutableListOf<() -> Unit>()
+
+    fun change(apply: () -> Unit) {
+        pending += apply
+        fading?.cancel()
+        fading = scope.launch {
+            pictures = layers.mapNotNull { layer -> runCatching { layer to layer.toImageBitmap() }.getOrNull() }.toMap()
+            cover.snapTo(1f)
+            pending.forEach { it() }
+            pending.clear()
+            try {
+                cover.animateTo(0f, Motion.slowEffectsSpec())
+            } finally {
+                pictures = emptyMap()
+            }
+        }
     }
-    MaterialExpressiveTheme(colorScheme = scheme, motionScheme = Motion, shapes = Shapes(), typography = Typography, content = content)
+
+    internal fun add(layer: GraphicsLayer) = layers.add(layer)
+    internal fun remove(layer: GraphicsLayer) = layers.remove(layer)
+    internal fun DrawScope.drawPicture(layer: GraphicsLayer) {
+        pictures[layer]?.let { drawImage(it, alpha = cover.value) }
+    }
+}
+
+@Composable
+fun rememberThemeFade(): ThemeFade {
+    val scope = rememberCoroutineScope()
+    return remember(scope) { ThemeFade(scope) }
+}
+
+val LocalThemeFade = staticCompositionLocalOf<ThemeFade?> { null }
+
+/**
+ * Draws a window's content, over [background] if it has none of its own, under the picture of it that a change of
+ * theme fades out. Each window the theme can change under, such as a sheet with the theme picker, takes this at
+ * its root.
+ */
+@Composable
+fun Modifier.themeFade(background: Color = Color.Unspecified): Modifier {
+    val fade = LocalThemeFade.current ?: return this
+    val layer = rememberGraphicsLayer()
+    DisposableEffect(fade, layer) {
+        fade.add(layer)
+        onDispose { fade.remove(layer) }
+    }
+    return drawWithContent {
+        layer.record {
+            if (background.isSpecified) drawRect(background)
+            this@drawWithContent.drawContent()
+        }
+        drawLayer(layer)
+        with(fade) { drawPicture(layer) }
+    }
 }

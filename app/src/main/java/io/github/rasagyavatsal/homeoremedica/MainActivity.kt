@@ -1,5 +1,7 @@
 package io.github.rasagyavatsal.homeoremedica
 
+import io.github.rasagyavatsal.homeoremedica.ui.theme.LocalThemeFade
+import io.github.rasagyavatsal.homeoremedica.ui.theme.rememberThemeFade
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
@@ -99,16 +101,18 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
                 window.setBackgroundDrawable(ColorDrawable(windowBackground(dark).toArgb()))
             }
+            // A chosen theme crossfades in over a picture of the old one.
+            val fade = rememberThemeFade()
             val control = remember(theme, dynamic) {
                 ThemeControl(
                     theme,
                     dynamic,
                     setDynamic = { on ->
-                        dynamic = on
+                        fade.change { dynamic = on }
                         preferences.dynamicColor = on
                     },
                     choose = { choice ->
-                        theme = choice
+                        fade.change { theme = choice }
                         preferences.theme = choice
                     },
                 )
@@ -135,7 +139,7 @@ class MainActivity : ComponentActivity() {
                 accounts.refresh()
                 onPauseOrDispose {}
             }
-            CompositionLocalProvider(LocalThemeControl provides control, LocalOpenLegal provides { legal = it }, LocalLaunching provides covered) {
+            CompositionLocalProvider(LocalThemeControl provides control, LocalThemeFade provides fade, LocalOpenLegal provides { legal = it }, LocalLaunching provides covered) {
                 HomeoRemedicaTheme(dark, dynamic) {
                     AppFrame {
                         ChatScreen(viewModel) {

@@ -1,5 +1,7 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import io.github.rasagyavatsal.homeoremedica.ui.theme.themeFade
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -20,7 +22,7 @@ val LocalCompact = compositionLocalOf { true }
 /** The app's frame: it says whether the window is [LocalCompact]. */
 @Composable
 fun AppFrame(content: @Composable () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().themeFade(MaterialTheme.colorScheme.surface)) {
         CompositionLocalProvider(LocalCompact provides (maxWidth < ExpandedFrom), content = content)
     }
 }

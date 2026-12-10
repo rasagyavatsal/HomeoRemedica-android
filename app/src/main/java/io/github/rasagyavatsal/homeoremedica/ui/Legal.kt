@@ -1,5 +1,6 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
+import io.github.rasagyavatsal.homeoremedica.ui.theme.themeFade
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -233,7 +234,7 @@ fun LegalPage(page: LegalPageName, onOpen: (LegalPageName) -> Unit, onClose: () 
         val type = MaterialTheme.typography
         val bar = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
         Scaffold(
-            modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
+            modifier = Modifier.themeFade(colors.surface).nestedScroll(bar.nestedScrollConnection),
             topBar = {
                 // A large flexible bar names the page, so the page does not repeat it, and collapses as it scrolls;
                 // phones choose the theme in the account sheet.
