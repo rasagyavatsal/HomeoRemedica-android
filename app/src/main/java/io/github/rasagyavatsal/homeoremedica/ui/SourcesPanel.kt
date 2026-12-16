@@ -153,7 +153,7 @@ fun SourceSheet(
             if (pages.size > 1) PageCount(pages.size, { pager.currentPage }, Modifier.align(Alignment.Center))
             IconButton({ close() }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.align(Alignment.CenterEnd)) { Icon(Icons.Close, contentDescription = "Close source") }
         }
-        HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, key = { pages[it] }) { page ->
+        HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, overscrollEffect = null, key = { pages[it] }) { page ->
             val shown = pages[page]
             val source = sources[shown - 1]
             Column(Modifier.fillMaxSize()) {

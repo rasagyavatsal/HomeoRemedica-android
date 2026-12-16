@@ -711,7 +711,7 @@ private fun Composer(state: ChatState, onDraftChange: (String) -> Unit, onSubmit
             val motion = MaterialTheme.motionScheme
             AnimatedContent(
                 state.busy,
-                Modifier.padding(end = 4.dp),
+                Modifier.padding(end = 8.dp),
                 transitionSpec = {
                     (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.6f))
                         .togetherWith(fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.6f))
@@ -753,13 +753,13 @@ private fun SendButton(enabled: Boolean, onClick: () -> Unit) {
     FilledIconButton(
         onClick,
         shapes = IconButtonDefaults.shapes(
-            shape = IconButtonDefaults.mediumRoundShape,
-            pressedShape = IconButtonDefaults.mediumPressedShape,
+            shape = IconButtonDefaults.smallRoundShape,
+            pressedShape = IconButtonDefaults.smallPressedShape,
         ),
-        modifier = Modifier.size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)),
+        modifier = Modifier.size(IconButtonDefaults.smallContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)),
         enabled = enabled,
     ) {
-        Icon(Icons.ArrowUp, contentDescription = "Send message", Modifier.size(IconButtonDefaults.mediumIconSize))
+        Icon(Icons.ArrowUp, contentDescription = "Send message", Modifier.size(IconButtonDefaults.smallIconSize))
     }
 }
 
@@ -768,12 +768,12 @@ private fun StopButton(onClick: () -> Unit) {
     FilledTonalIconButton(
         onClick,
         shapes = IconButtonDefaults.shapes(
-            shape = IconButtonDefaults.mediumRoundShape,
-            pressedShape = IconButtonDefaults.mediumPressedShape,
+            shape = IconButtonDefaults.smallRoundShape,
+            pressedShape = IconButtonDefaults.smallPressedShape,
         ),
-        modifier = Modifier.size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)),
+        modifier = Modifier.size(IconButtonDefaults.smallContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)),
     ) {
-        Icon(Icons.Stop, contentDescription = "Stop answering", Modifier.size(IconButtonDefaults.mediumIconSize))
+        Icon(Icons.Stop, contentDescription = "Stop answering", Modifier.size(IconButtonDefaults.smallIconSize))
     }
 }
 
