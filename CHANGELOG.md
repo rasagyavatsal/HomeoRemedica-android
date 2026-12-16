@@ -1,5 +1,38 @@
 # Changelog
 
+## [3.11.0](https://github.com/rasagyavatsal/homeoremedica-android/compare/v3.10.0...v3.11.0) (2026-12-16)
+
+
+### Features
+
+* animate the chat's remaining jumps on Material's springs ([e330c0f](https://github.com/rasagyavatsal/homeoremedica-android/commit/e330c0fd27364e2580e5898cfe0a597046b288d3))
+* animate the top bar's title and new-chat button on Material's springs ([c9beb6d](https://github.com/rasagyavatsal/homeoremedica-android/commit/c9beb6d511b9fd146f24a90b12254e14b4a08dbf))
+* fade between the chats and the line saying there are none ([8739b5b](https://github.com/rasagyavatsal/homeoremedica-android/commit/8739b5ba074f6dd0989383d04196cea63ff1ca6c))
+* grow a feedback reason's check on Material's spatial spring ([2badebd](https://github.com/rasagyavatsal/homeoremedica-android/commit/2badebdfa95b44afc8621d024f67917268cefc65))
+* move chats in the list on Material's springs ([043c32a](https://github.com/rasagyavatsal/homeoremedica-android/commit/043c32af096e6b9ae8919a8818da880b880ccf3b))
+* move full-screen dialogs on Material's springs and predictive back ([d58a950](https://github.com/rasagyavatsal/homeoremedica-android/commit/d58a950e1d8b3bacd42950f5c6aa192675bacc7d))
+* open phones' chats in a full-screen panel ([dad1b3c](https://github.com/rasagyavatsal/homeoremedica-android/commit/dad1b3cee61461ec0013c17ea1fbeee6e0ed0b56))
+* pull phones' chats panel open with the finger ([5af6036](https://github.com/rasagyavatsal/homeoremedica-android/commit/5af6036f5ee71480aab87f91ebed2fe3acb98536))
+* refine Material 3 Expressive surfaces, typography, and layout polish ([df9f1ab](https://github.com/rasagyavatsal/homeoremedica-android/commit/df9f1ab5112ff8f68ef00c7573cdf5c241194d22))
+
+
+### Bug Fixes
+
+* drop an answer's comment when its rating changes ([86de7fa](https://github.com/rasagyavatsal/homeoremedica-android/commit/86de7fa470b55e70588b53824ae0cd6b5af1cbf6))
+* give the emphasized type styles their Material 3 Expressive weights ([ae31bf6](https://github.com/rasagyavatsal/homeoremedica-android/commit/ae31bf671b4abbff65e6b355231f06d8b08840ca))
+* keep a citation chip on the line of the word before it ([d423cdd](https://github.com/rasagyavatsal/homeoremedica-android/commit/d423cdda84441637c81964fbe30ac9ec32ab5127))
+* keep both digits of a two-digit citation chip ([ce7749a](https://github.com/rasagyavatsal/homeoremedica-android/commit/ce7749a801525beb61119083b9f47afae62d053a))
+* line a signed-in answer's buttons up with its text on phones ([5d2563d](https://github.com/rasagyavatsal/homeoremedica-android/commit/5d2563d0877f5beab4d58baf125e789dfefba975))
+* line the account sheet's theme picker up with the lists around it ([9e67ab8](https://github.com/rasagyavatsal/homeoremedica-android/commit/9e67ab888ee5febcf2d6b17fdd4d61a244a1f583))
+* **ui:** align composer send button and remove reference swipe overscroll stretch ([53ed65d](https://github.com/rasagyavatsal/homeoremedica-android/commit/53ed65d29426c3f92a350c91e0396c9497a4fbfc))
+* **ui:** refine chat pills, settings page, search bar, and swipe motion ([6681c5a](https://github.com/rasagyavatsal/homeoremedica-android/commit/6681c5aee31ef638d9039d6bffe6992dc618204c))
+
+
+### Performance Improvements
+
+* crossfade a change of theme over a picture of the old one ([a18778a](https://github.com/rasagyavatsal/homeoremedica-android/commit/a18778a9b2487f81b42da0dcf3dd4244f1a42eae))
+* keep the chats panel composed while it is away ([5006569](https://github.com/rasagyavatsal/homeoremedica-android/commit/5006569af1a78dac10e2f317b31291cf64045027))
+
 ## [3.10.0](https://github.com/rasagyavatsal/homeoremedica-android/compare/v3.9.0...v3.10.0) (2026-12-10)
 
 
