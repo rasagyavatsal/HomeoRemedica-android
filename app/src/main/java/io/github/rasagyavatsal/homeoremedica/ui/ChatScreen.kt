@@ -2,6 +2,7 @@ package io.github.rasagyavatsal.homeoremedica.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -44,10 +45,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -537,6 +538,8 @@ private fun Modifier.fadeOut(): Modifier = graphicsLayer { compositingStrategy =
         drawRect(Brush.verticalGradient(0.55f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
     }
 
+private enum class ReplyPhase { Error, Waiting, Content }
+
 @Composable
 private fun Reply(
     question: String,
@@ -552,59 +555,78 @@ private fun Reply(
     newest: Boolean,
 ) {
     val streaming = message.status == MessageStatus.Streaming
-    when {
-        message.status == MessageStatus.Error -> ReplyError(message.error.orEmpty(), onRetry, modifier)
-        streaming && message.content.isEmpty() -> Progress(
-            // The books have nothing on a message that gets no sources; it gets a short reply.
-            when {
-                message.sources == null -> "Searching the books…"
-                message.sources.isNotEmpty() -> "Reading the passages…"
-                else -> "Writing a reply…"
-            },
-            modifier,
-        )
-        else -> Column(modifier) {
-            val note = @Composable {
-                if (message.status == MessageStatus.Stopped) {
-                    Text(
-                        if (message.content.isNotEmpty()) "Stopped before the answer finished." else "Stopped.",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-            }
-            if (message.content.isNotEmpty()) {
-                // Only a finished answer can be rated.
-                val actions: (@Composable (@Composable RowScope.() -> Unit) -> Unit)? =
-                    if (onRate != null && message.status == null) {
-                        { buttons -> AnswerFeedback(ratings, onRate, onNote, newest, trailing = buttons) }
-                    } else {
-                        null
+    val phase = when {
+        message.status == MessageStatus.Error -> ReplyPhase.Error
+        streaming && message.content.isEmpty() -> ReplyPhase.Waiting
+        else -> ReplyPhase.Content
+    }
+    val motion = MaterialTheme.motionScheme
+    AnimatedContent(
+        phase,
+        modifier = modifier,
+        transitionSpec = {
+            (fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()))
+                .using(SizeTransform(clip = false) { _, _ -> motion.defaultSpatialSpec() })
+        },
+        label = "reply",
+    ) { shown ->
+        when (shown) {
+            ReplyPhase.Error -> ReplyError(message.error.orEmpty(), onRetry, Modifier.fillMaxWidth())
+            ReplyPhase.Waiting -> Progress(
+                // The books have nothing on a message that gets no sources; it gets a short reply.
+                when {
+                    message.sources == null -> "Searching the books…"
+                    message.sources.isNotEmpty() -> "Reading the passages…"
+                    else -> "Writing a reply…"
+                },
+                Modifier.fillMaxWidth(),
+            )
+            ReplyPhase.Content -> Column(Modifier.fillMaxWidth()) {
+                val note = @Composable {
+                    if (message.status == MessageStatus.Stopped) {
+                        Text(
+                            if (message.content.isNotEmpty()) "Stopped before the answer finished." else "Stopped.",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
                     }
-                Answer(question, message.content, message.sources.orEmpty(), streaming, activeSource, onSource, note = note, actions = actions)
-            } else {
-                note()
+                }
+                if (message.content.isNotEmpty()) {
+                    // Only a finished answer can be rated.
+                    val actions: (@Composable (@Composable RowScope.() -> Unit) -> Unit)? =
+                        if (onRate != null && message.status == null) {
+                            { buttons -> AnswerFeedback(ratings, onRate, onNote, newest, trailing = buttons) }
+                        } else {
+                            null
+                        }
+                    Answer(question, message.content, message.sources.orEmpty(), streaming, activeSource, onSource, note = note, actions = actions)
+                } else {
+                    note()
+                }
             }
         }
     }
 }
 
-/** What the answer is waiting on, beside Material's loading indicator, whose shape morphs as it turns. */
+/** What the answer is waiting on, beside Material's contained loading indicator, whose shape morphs cleanly. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Progress(label: String, modifier: Modifier) {
     Row(
         modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LoadingIndicator(Modifier.size(48.dp).offset(x = (-4).dp))
+        ContainedLoadingIndicator(Modifier.size(40.dp))
         // Each step's words fade through to the next, on the effects spring.
         val motion = MaterialTheme.motionScheme
         AnimatedContent(
             label,
-            transitionSpec = { fadeIn(motion.defaultEffectsSpec()).togetherWith(fadeOut(motion.fastEffectsSpec())) },
+            transitionSpec = {
+                (fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()))
+                    .using(SizeTransform(clip = false))
+            },
             label = "progress",
         ) { shown ->
             Text(shown, style = MaterialTheme.typography.bodyLargeEmphasized, color = MaterialTheme.colorScheme.onSurfaceVariant)

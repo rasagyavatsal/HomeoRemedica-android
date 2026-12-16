@@ -133,12 +133,12 @@ fun SourceSheet(
     onRate: ((Int, Rating?) -> Unit)?,
 ) {
     // A number the answer does not list, from a chip in its text, pages through all of them instead.
-    val pages = remember(numbers, number) { sourcePages(numbers, number, sources.size) }
+    val pages = remember(numbers, sources.size) { sourcePages(numbers, number, sources.size) }
     val pager = rememberPagerState(pages.indexOf(number).coerceAtLeast(0)) { pages.size }
     val select by rememberUpdatedState(onSelect)
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(pager, pages) {
-        snapshotFlow { pager.settledPage }.collect { page -> pages.getOrNull(page)?.let(select) }
+        snapshotFlow { pager.settledPage }.drop(1).collect { page -> pages.getOrNull(page)?.let(select) }
     }
     // A tick as each passage settles under the finger.
     LaunchedEffect(pager) {
@@ -150,10 +150,10 @@ fun SourceSheet(
     ModalBottomSheet(onClose, sheetState = sheet, modifier = Modifier.semantics { paneTitle = "Source" }) {
         BarsFollowTheme()
         Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-            if (pages.size > 1) PageCount(pages.size, pager.currentPage, Modifier.align(Alignment.Center))
+            if (pages.size > 1) PageCount(pages.size, { pager.currentPage }, Modifier.align(Alignment.Center))
             IconButton({ close() }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.align(Alignment.CenterEnd)) { Icon(Icons.Close, contentDescription = "Close source") }
         }
-        HorizontalPager(pager, Modifier.fillMaxSize(), key = { pages[it] }) { page ->
+        HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, key = { pages[it] }) { page ->
             val shown = pages[page]
             val source = sources[shown - 1]
             Column(Modifier.fillMaxSize()) {
@@ -182,8 +182,13 @@ fun SourceSheet(
 /** Which of [count] pages shows, as text: Material has no page indicator. */
 @Composable
 private fun PageCount(count: Int, current: Int, modifier: Modifier = Modifier) {
+    PageCount(count, { current }, modifier)
+}
+
+@Composable
+private fun PageCount(count: Int, current: () -> Int, modifier: Modifier = Modifier) {
     Text(
-        "${current + 1} of $count",
+        "${current() + 1} of $count",
         style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,

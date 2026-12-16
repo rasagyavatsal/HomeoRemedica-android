@@ -1,7 +1,5 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
-import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Spacer
@@ -21,13 +19,9 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CheckableDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
@@ -49,7 +43,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
-import io.github.rasagyavatsal.homeoremedica.ui.theme.DynamicColorAvailable
 import io.github.rasagyavatsal.homeoremedica.ui.theme.LocalThemeControl
 import io.github.rasagyavatsal.homeoremedica.ui.theme.ThemeChoice
 
@@ -140,53 +133,6 @@ fun ThemePicker(modifier: Modifier = Modifier) {
             }
         }
     }
-}
-
-/** A switch that takes the app's colours from the wallpaper, where Android offers them, as a segmented list item. */
-@Composable
-fun DynamicColorSwitch(modifier: Modifier = Modifier) {
-    if (!DynamicColorAvailable) return
-    val control = LocalThemeControl.current
-    SegmentedListItem(
-        checked = control.dynamic,
-        onCheckedChange = { control.setDynamic(it) },
-        shapes = ListItemDefaults.segmentedShapes(0, 1),
-        colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        leadingContent = { Icon(Icons.Palette, contentDescription = null) },
-        supportingContent = { Text("Match the app to your wallpaper") },
-        trailingContent = { ExpressiveSwitch(checked = control.dynamic) },
-        modifier = modifier,
-    ) {
-        Text("Wallpaper colours")
-    }
-}
-
-/** The same switch as a checkable item of the account menu on wide screens. */
-@Composable
-fun DynamicColorMenuItem() {
-    val control = LocalThemeControl.current
-    CheckableDropdownMenuItem(
-        checked = control.dynamic,
-        onCheckedChange = { control.setDynamic(it) },
-        text = { Text("Wallpaper colours") },
-        shapes = MenuDefaults.itemShape(0, 1),
-        leadingIcon = { Icon(Icons.Palette, contentDescription = null) },
-        trailingContent = { ExpressiveSwitch(checked = control.dynamic) },
-    )
-}
-
-/** Material 3 Expressive switch with a checkmark in the thumb when on. */
-@Composable
-private fun ExpressiveSwitch(checked: Boolean) {
-    Switch(
-        checked = checked,
-        onCheckedChange = null,
-        thumbContent = if (checked) {
-            { Icon(Icons.Check, contentDescription = null, Modifier.size(SwitchDefaults.IconSize)) }
-        } else {
-            null
-        },
-    )
 }
 
 private val ThemeChoice.icon: ImageVector @Composable get() = when (this) {

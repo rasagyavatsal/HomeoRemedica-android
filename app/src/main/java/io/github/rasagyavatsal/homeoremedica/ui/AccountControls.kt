@@ -1,10 +1,18 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import io.github.rasagyavatsal.homeoremedica.ui.theme.themeFade
 import androidx.compose.material3.Surface
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.foundation.layout.height
@@ -36,11 +44,8 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
-import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,7 +68,6 @@ import androidx.compose.ui.window.DialogProperties
 import io.github.rasagyavatsal.homeoremedica.BuildConfig
 import io.github.rasagyavatsal.homeoremedica.account.Account
 import io.github.rasagyavatsal.homeoremedica.api.ApiException
-import io.github.rasagyavatsal.homeoremedica.ui.theme.DynamicColorAvailable
 import kotlinx.coroutines.launch
 
 /**
@@ -189,59 +193,119 @@ private fun AccountMenu(
             Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (open && compact) {
-            val sheet = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
-            val scope = rememberCoroutineScope()
-            val close = { scope.launch { sheet.hide() }.invokeOnCompletion { open = false } }
-            // The theme picker below can change the theme while the sheet is open, so all that the sheet draws, its
-            // drag handle and the space for the navigation bar too, fades over the change.
-            ModalBottomSheet(
-                { open = false },
-                sheetState = sheet,
-                modifier = Modifier.semantics { paneTitle = "Account" },
-                dragHandle = { Box(Modifier.fillMaxWidth().themeFade(BottomSheetDefaults.ContainerColor), contentAlignment = Alignment.Center) { BottomSheetDefaults.DragHandle() } },
-                contentWindowInsets = { WindowInsets(0) },
-            ) {
-                BarsFollowTheme()
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .themeFade(BottomSheetDefaults.ContainerColor)
-                        .windowInsetsPadding(BottomSheetDefaults.modalWindowInsets)
-                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    ListItem(
-                        leadingContent = { Avatar(avatar, avatarColor, avatarContent, 40.dp) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    ) {
-                        Text(label, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (actions.isNotEmpty()) SegmentedActions(actions) { close() }
-                    ThemePicker()
-                    DynamicColorSwitch()
-                    SegmentedActions(legal) { close() }
-                    Version(Modifier.padding(top = 4.dp))
-                }
-            }
+            SettingsPage(
+                label = label,
+                avatar = avatar,
+                avatarColor = avatarColor,
+                avatarContent = avatarContent,
+                actions = actions,
+                legal = legal,
+                onClose = { open = false },
+            )
         } else {
             DropdownMenuPopup(open, { open = false }, Modifier.semantics { paneTitle = "Account" }) {
                 val close = { open = false }
-                val groups = listOfNotNull(legal, actions.takeIf { it.isNotEmpty() }).size + if (DynamicColorAvailable) 1 else 0
+                val groups = listOfNotNull(legal, actions.takeIf { it.isNotEmpty() }).size
                 var group = 0
                 MenuGroup(legal, MenuDefaults.groupShape(group++, groups), close)
                 if (actions.isNotEmpty()) {
                     Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-                    MenuGroup(actions, MenuDefaults.groupShape(group++, groups), close)
-                }
-                if (DynamicColorAvailable) {
-                    Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-                    DropdownMenuGroup(MenuDefaults.groupShape(group, groups)) { DynamicColorMenuItem() }
+                    MenuGroup(actions, MenuDefaults.groupShape(group, groups), close)
                 }
                 Version(Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
             }
         }
     }
+}
+
+/**
+ * Full-screen Material 3 Expressive settings and account page on phones: a large flexible top app bar that collapses
+ * as it scrolls, a profile card, theme picker, segmented account actions, legal links and version.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsPage(
+    label: String,
+    avatar: @Composable () -> Unit,
+    avatarColor: Color,
+    avatarContent: Color,
+    actions: List<AccountAction>,
+    legal: List<AccountAction>,
+    onClose: () -> Unit,
+) {
+    FullScreenDialog(onClose) { close ->
+        BarsFollowTheme()
+        val colors = MaterialTheme.colorScheme
+        val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+        Scaffold(
+            modifier = Modifier
+                .themeFade(colors.surface)
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .semantics { paneTitle = "Settings" },
+            topBar = {
+                LargeFlexibleTopAppBar(
+                    title = { Text("Settings", modifier = Modifier.semantics { heading() }) },
+                    navigationIcon = {
+                        IconButton(close, shapes = IconButtonDefaults.shapes()) {
+                            Icon(Icons.ArrowLeft, contentDescription = "Back")
+                        }
+                    },
+                    scrollBehavior = scrollBehavior,
+                )
+            },
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        ) { padding ->
+            Box(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    Surface(
+                        shape = MaterialTheme.shapes.extraLarge,
+                        color = colors.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        ListItem(
+                            leadingContent = { Avatar(avatar, avatarColor, avatarContent, 44.dp) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        ) {
+                            Text(label, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (actions.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SettingsSectionLabel("Account")
+                            SegmentedActions(actions, close)
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingsSectionLabel("Appearance")
+                        ThemePicker()
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingsSectionLabel("About")
+                        SegmentedActions(legal, close)
+                    }
+                    Version(Modifier.padding(top = 4.dp, bottom = 16.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSectionLabel(title: String) {
+    Text(
+        title,
+        style = MaterialTheme.typography.labelLargeEmphasized,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() },
+    )
 }
 
 /** The [actions] as one segmented list, in the account sheet. */

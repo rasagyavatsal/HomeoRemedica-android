@@ -89,7 +89,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             var theme by remember { mutableStateOf(preferences.theme) }
-            var dynamic by remember { mutableStateOf(preferences.dynamicColor) }
             val dark = when (theme) {
                 ThemeChoice.System -> isSystemInDarkTheme()
                 ThemeChoice.Light -> false
@@ -103,14 +102,9 @@ class MainActivity : ComponentActivity() {
             }
             // A chosen theme crossfades in over a picture of the old one.
             val fade = rememberThemeFade()
-            val control = remember(theme, dynamic) {
+            val control = remember(theme) {
                 ThemeControl(
                     theme,
-                    dynamic,
-                    setDynamic = { on ->
-                        fade.change { dynamic = on }
-                        preferences.dynamicColor = on
-                    },
                     choose = { choice ->
                         fade.change { theme = choice }
                         preferences.theme = choice
@@ -140,7 +134,7 @@ class MainActivity : ComponentActivity() {
                 onPauseOrDispose {}
             }
             CompositionLocalProvider(LocalThemeControl provides control, LocalThemeFade provides fade, LocalOpenLegal provides { legal = it }, LocalLaunching provides covered) {
-                HomeoRemedicaTheme(dark, dynamic) {
+                HomeoRemedicaTheme(dark) {
                     AppFrame {
                         ChatScreen(viewModel) {
                             AccountControls(

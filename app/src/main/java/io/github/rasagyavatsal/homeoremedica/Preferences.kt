@@ -14,11 +14,6 @@ class Preferences(private val prefs: SharedPreferences) {
             if (value == ThemeChoice.System) remove(THEME) else putString(THEME, value.key)
         }
 
-    /** Whether the app takes its colours from the wallpaper, where Android offers them, rather than its own green. */
-    var dynamicColor: Boolean
-        get() = prefs.getBoolean(DYNAMIC_COLOR, false)
-        set(value) = prefs.edit { if (value) putBoolean(DYNAMIC_COLOR, true) else remove(DYNAMIC_COLOR) }
-
     /** Whether the practitioner notice has been acknowledged on this device. */
     val noticeAcknowledged: Boolean get() = prefs.contains(NOTICE)
 
@@ -32,7 +27,6 @@ class Preferences(private val prefs: SharedPreferences) {
 
     private companion object {
         const val THEME = "theme"
-        const val DYNAMIC_COLOR = "dynamicColor"
         const val OPEN_CHAT = "openChat"
         const val NOTICE = "practitionerNotice"
     }

@@ -64,6 +64,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -71,6 +72,8 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -78,10 +81,10 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRail
 import androidx.compose.material3.WideNavigationRailDefaults
-import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.material3.WideNavigationRailState
 import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.rememberWideNavigationRailState
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -341,7 +344,11 @@ private fun RailChats(
             val fadeIn = motion.defaultEffectsSpec<Float>()
             val place = motion.defaultSpatialSpec<IntOffset>()
             val fadeOut = motion.fastEffectsSpec<Float>()
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(end = if (LocalCompact.current) 8.dp else 0.dp, bottom = 16.dp)) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 for (group in groupByAge(filtered)) {
                     item(key = group.label) {
                         Text(
@@ -355,7 +362,13 @@ private fun RailChats(
                         )
                     }
                     items(group.chats, key = { it.id }) { chat ->
-                        ChatItem(chat, chat.id == activeId, onOpen = { onOpen(chat.id) }, onDelete = { onDelete(chat.id) }, Modifier.animateItem(fadeIn, place, fadeOut))
+                        ChatItem(
+                            chat,
+                            chat.id == activeId,
+                            onOpen = { onOpen(chat.id) },
+                            onDelete = { onDelete(chat.id) },
+                            Modifier.animateItem(fadeIn, place, fadeOut).padding(margins),
+                        )
                     }
                 }
             }
@@ -419,9 +432,11 @@ private fun NewChatButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 private fun SearchField(search: TextFieldState, modifier: Modifier) {
     val bar = rememberSearchBarState()
+    val colors = SearchBarDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
     SearchBar(
         state = bar,
         modifier = modifier.fillMaxWidth(),
+        colors = colors,
         inputField = {
             SearchBarDefaults.InputField(
                 textFieldState = search,
@@ -431,14 +446,19 @@ private fun SearchField(search: TextFieldState, modifier: Modifier) {
                 leadingIcon = { Icon(Icons.Search, contentDescription = null) },
                 trailingIcon = {
                     val motion = MaterialTheme.motionScheme
-                    AnimatedVisibility(
-                        search.text.isNotEmpty(),
-                        enter = scaleIn(motion.fastSpatialSpec(), initialScale = 0.6f) + fadeIn(motion.fastEffectsSpec()),
-                        exit = scaleOut(motion.fastSpatialSpec(), targetScale = 0.6f) + fadeOut(motion.fastEffectsSpec()),
-                    ) {
-                        IconButton({ search.clearText() }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Close, contentDescription = "Clear search") }
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        AnimatedVisibility(
+                            search.text.isNotEmpty(),
+                            enter = scaleIn(motion.fastSpatialSpec(), initialScale = 0.6f) + fadeIn(motion.fastEffectsSpec()),
+                            exit = scaleOut(motion.fastSpatialSpec(), targetScale = 0.6f) + fadeOut(motion.fastEffectsSpec()),
+                        ) {
+                            IconButton({ search.clearText() }, shapes = IconButtonDefaults.shapes()) {
+                                Icon(Icons.Close, contentDescription = "Clear search")
+                            }
+                        }
                     }
                 },
+                colors = colors.inputFieldColors,
                 modifier = Modifier.semantics { contentDescription = "Search chats" },
             )
         },
@@ -446,53 +466,59 @@ private fun SearchField(search: TextFieldState, modifier: Modifier) {
 }
 
 /**
- * A chat as an expanded rail item, its icon filled while it is open: tapping opens it, and the menu beside it
- * offers to delete it, which the snackbar that follows can undo.
+ * A chat as a full-width pill list item, enclosing its icon, title and menu button together so the selected pill
+ * spans cleanly across the row; tapping opens it, and its menu offers to delete it.
  */
 @Composable
 private fun ChatItem(chat: ChatSummary, active: Boolean, onOpen: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
     var menu by rememberSaveable { mutableStateOf(false) }
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        BoxWithConstraints(Modifier.weight(1f)) {
-            // The item measures its label against its own width, not what its icon and padding leave of it, so a
-            // long title would run on under the menu button; this keeps it, and its ellipsis, inside the item.
-            val labelWidth = maxWidth - ItemLabelInset
-            WideNavigationRailItem(
-                selected = active,
-                onClick = onOpen,
-                icon = { Icon(if (active) Icons.ChatChosen else Icons.Chat, contentDescription = null) },
-                label = { Text(chat.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = labelWidth)) },
-                railExpanded = true,
-                modifier = Modifier.semantics { onClick(label = "Open chat", action = null) },
-            )
-        }
-        Box {
-            IconButton({ menu = true }, shapes = IconButtonDefaults.shapes()) {
-                Icon(Icons.MoreVert, contentDescription = "Actions for “${chat.title}”")
-            }
-            DropdownMenuPopup(menu, { menu = false }) {
-                DropdownMenuGroup(
-                    MenuDefaults.groupShape(0, 1),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    DropdownMenuItem(
-                        onClick = {
-                            menu = false
-                            onDelete()
-                        },
-                        text = { Text("Delete chat") },
-                        shape = MenuDefaults.standaloneItemShape,
-                        leadingIcon = { Icon(Icons.Trash, contentDescription = null) },
-                        colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error, leadingIconColor = MaterialTheme.colorScheme.error),
-                    )
+    val contentColor = if (active) colors.onSecondaryContainer else colors.onSurfaceVariant
+    ListItem(
+        onClick = onOpen,
+        shapes = ListItemDefaults.shapes(shape = CircleShape),
+        colors = ListItemDefaults.colors(
+            containerColor = if (active) colors.secondaryContainer else Color.Transparent,
+            contentColor = contentColor,
+            leadingContentColor = contentColor,
+            trailingContentColor = contentColor,
+        ),
+        contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        leadingContent = { Icon(if (active) Icons.ChatChosen else Icons.Chat, contentDescription = null) },
+        trailingContent = {
+            Box {
+                IconButton({ menu = true }, shapes = IconButtonDefaults.shapes()) {
+                    Icon(Icons.MoreVert, contentDescription = "Actions for “${chat.title}”")
+                }
+                DropdownMenuPopup(menu, { menu = false }) {
+                    DropdownMenuGroup(
+                        MenuDefaults.groupShape(0, 1),
+                        containerColor = colors.surfaceContainerHigh,
+                    ) {
+                        DropdownMenuItem(
+                            onClick = {
+                                menu = false
+                                onDelete()
+                            },
+                            text = { Text("Delete chat") },
+                            shape = MenuDefaults.standaloneItemShape,
+                            leadingIcon = { Icon(Icons.Trash, contentDescription = null) },
+                            colors = MenuDefaults.itemColors(textColor = colors.error, leadingIconColor = colors.error),
+                        )
+                    }
                 }
             }
-        }
+        },
+        modifier = modifier.fillMaxWidth().semantics { onClick(label = "Open chat", action = null) },
+    ) {
+        Text(
+            chat.title,
+            style = if (active) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
-
-/** What a rail item's indicator takes beside its label: its padding at both ends, the icon and the gap after it. */
-private val ItemLabelInset = 64.dp
 
 /** When a chat was last used, as short as its age allows: the time today, the weekday this week, else the date. */
 fun chatTime(

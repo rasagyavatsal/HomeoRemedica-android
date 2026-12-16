@@ -29,17 +29,12 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import android.os.Build
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.ui.platform.LocalContext
 import io.github.rasagyavatsal.homeoremedica.R
 
 /** Faces beside Material's type scale: monospace for code, and the serif of the name and the greeting. */
@@ -129,19 +124,6 @@ private val DarkScheme = darkColorScheme(
     surfaceContainerLowest = Color(0xFF0A0F0C),
 )
 
-/** Whether this device can take its colours from the wallpaper, which Android offers from 12. */
-val DynamicColorAvailable: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-/** The light and dark schemes: the wallpaper's when [dynamic] and the device offers them, else the brand's. */
-@Composable
-private fun colorSchemes(dynamic: Boolean): Pair<ColorScheme, ColorScheme> {
-    if (dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val context = LocalContext.current
-        return dynamicLightColorScheme(context) to dynamicDarkColorScheme(context)
-    }
-    return LightScheme to DarkScheme
-}
-
 /** The colour behind the app's window before Compose draws, for [dark] or light. */
 fun windowBackground(dark: Boolean): Color = if (dark) DarkScheme.surface else LightScheme.surface
 
@@ -204,14 +186,9 @@ enum class ThemeChoice(val key: String, val label: String) {
     val next: ThemeChoice get() = entries[(ordinal + 1) % entries.size]
 }
 
-/**
- * The chosen theme and a way to choose another, for the theme toggle and picker, and whether colours come from
- * the wallpaper.
- */
+/** The chosen theme and a way to choose another, for the theme toggle and picker. */
 class ThemeControl(
     val choice: ThemeChoice,
-    val dynamic: Boolean = false,
-    val setDynamic: (Boolean) -> Unit = {},
     val choose: (ThemeChoice) -> Unit,
 ) {
     /** Step to the next theme, as the toggle does. */
@@ -221,14 +198,13 @@ class ThemeControl(
 val LocalThemeControl = staticCompositionLocalOf { ThemeControl(ThemeChoice.System, choose = {}) }
 
 /**
- * Material 3 Expressive in the brand's colours, or the wallpaper's when [dynamic]: its springs, its rounder shape
- * scale and its type scale with emphasized styles.
+ * Material 3 Expressive in the brand's colours: its springs, its rounder shape scale and its type scale with
+ * emphasized styles.
  */
 @Composable
-fun HomeoRemedicaTheme(dark: Boolean = isSystemInDarkTheme(), dynamic: Boolean = false, content: @Composable () -> Unit) {
-    val schemes = colorSchemes(dynamic)
+fun HomeoRemedicaTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialExpressiveTheme(
-        colorScheme = if (dark) schemes.second else schemes.first,
+        colorScheme = if (dark) DarkScheme else LightScheme,
         motionScheme = Motion,
         shapes = AppShapes,
         typography = Typography,
