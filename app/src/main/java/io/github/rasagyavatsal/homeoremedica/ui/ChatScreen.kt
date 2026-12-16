@@ -296,7 +296,7 @@ fun ChatScreen(
                 chatRail()
                 chat(Modifier.weight(1f).fillMaxHeight())
                 // Beside the chat on wide screens.
-                if (source != null && open != null) {
+                if (source != null) {
                     val sources = sourceAnswer?.sources.orEmpty()
                     val listed = remember(sourceAnswer?.content, sources.size) {
                         referencedNumbers(sources.size, citedNumbers(sourceAnswer?.content.orEmpty(), sources.size))
@@ -318,7 +318,7 @@ fun ChatScreen(
             }
         }
         // A sheet over the chat on phones, which swipes between the answer's passages.
-        if (source != null && open != null && sourceAnswer != null && compact) {
+        if (source != null && sourceAnswer != null && compact) {
             val sources = sourceAnswer.sources.orEmpty()
             val ratings = state.ratings[open.messageId]?.sources
             key(open.messageId) {
@@ -730,11 +730,14 @@ private fun Composer(state: ChatState, onDraftChange: (String) -> Unit, onSubmit
 private fun SendButton(enabled: Boolean, onClick: () -> Unit) {
     FilledIconButton(
         onClick,
-        shapes = IconButtonDefaults.shapes(),
+        shapes = IconButtonDefaults.shapes(
+            shape = IconButtonDefaults.mediumRoundShape,
+            pressedShape = IconButtonDefaults.mediumPressedShape,
+        ),
         modifier = Modifier.size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)),
         enabled = enabled,
     ) {
-        Icon(Icons.ArrowUp, contentDescription = "Send message")
+        Icon(Icons.ArrowUp, contentDescription = "Send message", Modifier.size(IconButtonDefaults.mediumIconSize))
     }
 }
 
@@ -742,10 +745,13 @@ private fun SendButton(enabled: Boolean, onClick: () -> Unit) {
 private fun StopButton(onClick: () -> Unit) {
     FilledTonalIconButton(
         onClick,
-        shapes = IconButtonDefaults.shapes(),
+        shapes = IconButtonDefaults.shapes(
+            shape = IconButtonDefaults.mediumRoundShape,
+            pressedShape = IconButtonDefaults.mediumPressedShape,
+        ),
         modifier = Modifier.size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)),
     ) {
-        Icon(Icons.Stop, contentDescription = "Stop answering")
+        Icon(Icons.Stop, contentDescription = "Stop answering", Modifier.size(IconButtonDefaults.mediumIconSize))
     }
 }
 

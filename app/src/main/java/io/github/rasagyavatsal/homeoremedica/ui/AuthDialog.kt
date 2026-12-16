@@ -27,6 +27,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -130,27 +133,32 @@ fun AuthDialog(auth: AuthClient, onClose: () -> Unit) {
     }
 
     TaskPage(mode.title, onClose, header = { AuthHeader(mode) }) {
-        if (mode != Mode.Reset && auth.google) {
-            OutlinedButton(
-                { attempt({ auth.signInWithGoogle(context) }) },
-                shapes = ButtonDefaults.shapesFor(MediumButton),
-                modifier = Modifier.fillMaxWidth().heightIn(min = MediumButton),
-                enabled = !working,
-                contentPadding = ButtonDefaults.contentPaddingFor(MediumButton),
-            ) {
-                // Google's mark keeps its own colours.
-                Icon(Icons.Google, contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(ButtonDefaults.iconSizeFor(MediumButton)))
-                Text(
-                    "Continue with Google",
-                    style = ButtonDefaults.textStyleFor(MediumButton),
-                    modifier = Modifier.padding(start = ButtonDefaults.iconSpacingFor(MediumButton)),
-                )
+        val motion = MaterialTheme.motionScheme
+        val expand = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec())
+        val shrink = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())
+        AnimatedVisibility(mode != Mode.Reset && auth.google, enter = expand, exit = shrink) {
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                OutlinedButton(
+                    { attempt({ auth.signInWithGoogle(context) }) },
+                    shapes = ButtonDefaults.shapesFor(MediumButton),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = MediumButton),
+                    enabled = !working,
+                    contentPadding = ButtonDefaults.contentPaddingFor(MediumButton),
+                ) {
+                    // Google's mark keeps its own colours.
+                    Icon(Icons.Google, contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(ButtonDefaults.iconSizeFor(MediumButton)))
+                    Text(
+                        "Continue with Google",
+                        style = ButtonDefaults.textStyleFor(MediumButton),
+                        modifier = Modifier.padding(start = ButtonDefaults.iconSpacingFor(MediumButton)),
+                    )
+                }
+                LabelledDivider("or with email")
             }
-            LabelledDivider("or with email")
         }
 
         Column(
-            Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
+            Modifier.animateContentSize(motion.defaultSpatialSpec()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             FormField(
@@ -162,7 +170,7 @@ fun AuthDialog(auth: AuthClient, onClose: () -> Unit) {
                 imeAction = if (mode == Mode.Reset) ImeAction.Send else ImeAction.Next,
                 onAction = { if (mode == Mode.Reset) submit() else focus.moveFocus(FocusDirection.Down) },
             )
-            if (mode != Mode.Reset) {
+            AnimatedVisibility(mode != Mode.Reset, enter = expand, exit = shrink) {
                 FormField(
                     "Password",
                     password,
@@ -174,8 +182,12 @@ fun AuthDialog(auth: AuthClient, onClose: () -> Unit) {
                     onAction = ::submit,
                 )
             }
-            error?.let { FormMessage(it) }
-            if (sent) FormMessage("If an account uses ${email.trim()}, a reset link is on its way.", success = true)
+            var shownError by remember { mutableStateOf("") }
+            if (error != null) shownError = error.orEmpty()
+            AnimatedVisibility(error != null, enter = expand, exit = shrink) { FormMessage(shownError) }
+            AnimatedVisibility(sent, enter = expand, exit = shrink) {
+                FormMessage("If an account uses ${email.trim()}, a reset link is on its way.", success = true)
+            }
             // The page's main action: a medium button whose round shape squares off as it is pressed.
             Button(
                 ::submit,
@@ -188,9 +200,13 @@ fun AuthDialog(auth: AuthClient, onClose: () -> Unit) {
             }
         }
 
-        AuthLinks(mode, ::switchTo)
+        AnimatedContent(
+            mode,
+            transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) },
+            label = "links",
+        ) { shown -> AuthLinks(shown, ::switchTo) }
 
-        if (mode != Mode.Reset) LegalNote()
+        AnimatedVisibility(mode != Mode.Reset, enter = expand, exit = shrink) { LegalNote() }
     }
 }
 
@@ -251,7 +267,11 @@ private fun AuthEmblem(mode: Mode, size: Dp) {
     val motion = MaterialTheme.motionScheme
     val spatial = motion.slowSpatialSpec<Float>()
     val grow = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { grow.animateTo(1f, spatial) }
+    val fade = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        launch { fade.animateTo(1f, motion.slowEffectsSpec()) }
+        grow.animateTo(1f, spatial)
+    }
     // The morph runs from the shape shown last to the page's own, as progress goes from 0 to 1.
     var from by remember { mutableStateOf(mode) }
     var to by remember { mutableStateOf(mode) }
@@ -273,7 +293,7 @@ private fun AuthEmblem(mode: Mode, size: Dp) {
             .graphicsLayer {
                 scaleX = grow.value
                 scaleY = grow.value
-                alpha = grow.value.coerceIn(0f, 1f)
+                alpha = fade.value
             },
         contentAlignment = Alignment.Center,
     ) {

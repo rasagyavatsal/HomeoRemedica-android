@@ -149,7 +149,7 @@ fun SourceSheet(
     val close = { scope.launch { sheet.hide() }.invokeOnCompletion { onClose() } }
     ModalBottomSheet(onClose, sheetState = sheet, modifier = Modifier.semantics { paneTitle = "Source" }) {
         BarsFollowTheme()
-        Box(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             if (pages.size > 1) PageCount(pages.size, pager.currentPage, Modifier.align(Alignment.Center))
             IconButton({ close() }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.align(Alignment.CenterEnd)) { Icon(Icons.Close, contentDescription = "Close source") }
         }

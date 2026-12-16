@@ -12,7 +12,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CheckableDropdownMenuItem
@@ -21,7 +27,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -54,14 +63,18 @@ fun ThemeToggle(modifier: Modifier = Modifier) {
     SideEffect { first.value = false }
     IconButton(control.cycle, shapes = IconButtonDefaults.shapes(), modifier = modifier) {
         key(choice) {
+            val motion = MaterialTheme.motionScheme
             val turn = remember { Animatable(if (first.value) 1f else 0f) }
-            val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-            LaunchedEffect(Unit) { turn.animateTo(1f, spring) }
+            val fade = remember { Animatable(if (first.value) 1f else 0f) }
+            LaunchedEffect(Unit) {
+                launch { fade.animateTo(1f, motion.fastEffectsSpec()) }
+                turn.animateTo(1f, motion.fastSpatialSpec())
+            }
             Icon(
                 choice.icon,
                 contentDescription = choice.label,
                 modifier = Modifier.graphicsLayer {
-                    alpha = turn.value
+                    alpha = fade.value
                     rotationZ = -90f * (1 - turn.value)
                     val scale = 0.6f + 0.4f * turn.value
                     scaleX = scale
@@ -111,9 +124,19 @@ fun ThemePicker(modifier: Modifier = Modifier) {
                         contentDescription = choice.label
                     },
             ) {
-                Icon(if (chosen) Icons.Check else choice.icon, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+                val motion = MaterialTheme.motionScheme
+                AnimatedContent(
+                    chosen,
+                    transitionSpec = {
+                        (fadeIn(motion.fastEffectsSpec()) + scaleIn(motion.fastSpatialSpec(), initialScale = 0.6f))
+                            .togetherWith(fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.6f))
+                    },
+                    label = "themeIcon",
+                ) { selected ->
+                    Icon(if (selected) Icons.Check else choice.icon, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+                }
                 Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                Text(choice.name, maxLines = 1)
+                Text(choice.name, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -131,7 +154,7 @@ fun DynamicColorSwitch(modifier: Modifier = Modifier) {
         colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         leadingContent = { Icon(Icons.Palette, contentDescription = null) },
         supportingContent = { Text("Match the app to your wallpaper") },
-        trailingContent = { Switch(checked = control.dynamic, onCheckedChange = null) },
+        trailingContent = { ExpressiveSwitch(checked = control.dynamic) },
         modifier = modifier,
     ) {
         Text("Wallpaper colours")
@@ -148,7 +171,21 @@ fun DynamicColorMenuItem() {
         text = { Text("Wallpaper colours") },
         shapes = MenuDefaults.itemShape(0, 1),
         leadingIcon = { Icon(Icons.Palette, contentDescription = null) },
-        trailingContent = { Switch(checked = control.dynamic, onCheckedChange = null) },
+        trailingContent = { ExpressiveSwitch(checked = control.dynamic) },
+    )
+}
+
+/** Material 3 Expressive switch with a checkmark in the thumb when on. */
+@Composable
+private fun ExpressiveSwitch(checked: Boolean) {
+    Switch(
+        checked = checked,
+        onCheckedChange = null,
+        thumbContent = if (checked) {
+            { Icon(Icons.Check, contentDescription = null, Modifier.size(SwitchDefaults.IconSize)) }
+        } else {
+            null
+        },
     )
 }
 

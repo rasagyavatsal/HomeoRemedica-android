@@ -1,9 +1,12 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animate
 import androidx.compose.runtime.Stable
 import androidx.activity.compose.PredictiveBackHandler
@@ -57,15 +60,18 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SearchBarDefaults
@@ -279,6 +285,7 @@ private val RailInsets: WindowInsets
 fun rememberExpandedRail(): WideNavigationRailState = rememberWideNavigationRailState(WideNavigationRailValue.Expanded)
 
 /** The chats by age under their labels, or a line saying there are none, then [footer]. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RailChats(
     chats: List<ChatSummary>?,
@@ -312,15 +319,21 @@ private fun RailChats(
             label = "chats",
         ) { none ->
             if (none) {
-                Text(
-                    shownEmpty,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
+                Row(
+                    Modifier
                         .fillMaxSize()
                         .padding(horizontal = 24.dp, vertical = 16.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                )
+                        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    if (chats == null) LoadingIndicator(Modifier.size(24.dp))
+                    Text(
+                        shownEmpty,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 return@AnimatedContent
             }
             // Each item keeps the margin before its indicator itself; the menu buttons' icons end on the margin.
@@ -416,10 +429,15 @@ private fun SearchField(search: TextFieldState, modifier: Modifier) {
                 onSearch = {},
                 placeholder = { Text("Search chats") },
                 leadingIcon = { Icon(Icons.Search, contentDescription = null) },
-                trailingIcon = if (search.text.isNotEmpty()) {
-                    { IconButton({ search.clearText() }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Close, contentDescription = "Clear search") } }
-                } else {
-                    null
+                trailingIcon = {
+                    val motion = MaterialTheme.motionScheme
+                    AnimatedVisibility(
+                        search.text.isNotEmpty(),
+                        enter = scaleIn(motion.fastSpatialSpec(), initialScale = 0.6f) + fadeIn(motion.fastEffectsSpec()),
+                        exit = scaleOut(motion.fastSpatialSpec(), targetScale = 0.6f) + fadeOut(motion.fastEffectsSpec()),
+                    ) {
+                        IconButton({ search.clearText() }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Close, contentDescription = "Clear search") }
+                    }
                 },
                 modifier = Modifier.semantics { contentDescription = "Search chats" },
             )
@@ -453,7 +471,10 @@ private fun ChatItem(chat: ChatSummary, active: Boolean, onOpen: () -> Unit, onD
                 Icon(Icons.MoreVert, contentDescription = "Actions for “${chat.title}”")
             }
             DropdownMenuPopup(menu, { menu = false }) {
-                DropdownMenuGroup(MenuDefaults.groupShape(0, 1)) {
+                DropdownMenuGroup(
+                    MenuDefaults.groupShape(0, 1),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
                     DropdownMenuItem(
                         onClick = {
                             menu = false

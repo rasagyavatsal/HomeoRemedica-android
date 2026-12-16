@@ -32,6 +32,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 // The empty chat.
 
@@ -67,16 +68,22 @@ fun Welcome(bottomPadding: Dp) {
 private fun Emblem(size: Dp) {
     val colors = MaterialTheme.colorScheme
     val launching = LocalLaunching.current
-    val spring = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    val motion = MaterialTheme.motionScheme
     val grow = remember { Animatable(0f) }
-    LaunchedEffect(launching) { if (!launching) grow.animateTo(1f, spring) }
+    val fade = remember { Animatable(0f) }
+    LaunchedEffect(launching) {
+        if (!launching) {
+            launch { fade.animateTo(1f, motion.slowEffectsSpec()) }
+            grow.animateTo(1f, motion.slowSpatialSpec())
+        }
+    }
     Box(
         Modifier
             .size(size)
             .graphicsLayer {
                 scaleX = grow.value
                 scaleY = grow.value
-                alpha = grow.value.coerceIn(0f, 1f)
+                alpha = fade.value
             },
         contentAlignment = Alignment.Center,
     ) {

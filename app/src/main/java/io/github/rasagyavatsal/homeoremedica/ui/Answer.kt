@@ -4,19 +4,26 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.layout
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupMenuState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.Badge
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
 import android.content.Context
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -143,8 +150,8 @@ private fun Modifier.bleed(inset: Dp) = layout { measurable, constraints ->
 val LocalGutter = compositionLocalOf { 16.dp }
 
 /**
- * An assist chip under an answer, its first few numbers in badges, that counts the passages it cites, or every passage it retrieved if it
- * cites none; it opens the first of them, and the sheet swipes between the rest.
+ * An extra-small expressive button under an answer, its first few numbers in badges, that counts the passages it
+ * cites, or every passage it retrieved if it cites none; it opens the first of them, and the sheet swipes between the rest.
  */
 @Composable
 private fun References(sources: List<Citation>, cited: Set<Int>, active: Int?, onOpen: (Int) -> Unit) {
@@ -153,34 +160,37 @@ private fun References(sources: List<Citation>, cited: Set<Int>, active: Int?, o
     val first = listed.firstOrNull() ?: return
     val highlighted = active in listed
     val count = if (listed.size == 1) "1 reference" else "${listed.size} references"
-    AssistChip(
+    val height = ButtonDefaults.ExtraSmallContainerHeight
+    OutlinedButton(
         onClick = { onOpen(first) },
-        label = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    for (number in listed.take(3)) {
-                        Badge(containerColor = colors.secondaryContainer, contentColor = colors.onSecondaryContainer) {
-                            Text(number.toString(), style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"))
-                        }
-                    }
-                }
-                Text(count)
-            }
-        },
-        trailingIcon = { Icon(Icons.Chevron, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
-        shape = CircleShape,
-        colors = AssistChipDefaults.assistChipColors(
+        shapes = ButtonDefaults.shapesFor(height),
+        colors = ButtonDefaults.outlinedButtonColors(
             containerColor = if (highlighted) colors.secondaryContainer else colors.surfaceContainerLow,
+            contentColor = if (highlighted) colors.onSecondaryContainer else colors.onSurface,
         ),
-        border = if (highlighted) null else AssistChipDefaults.assistChipBorder(enabled = true),
+        border = if (highlighted) null else BorderStroke(1.dp, colors.outlineVariant),
+        contentPadding = ButtonDefaults.contentPaddingFor(height),
         modifier = Modifier
             .padding(top = if (LocalCompact.current) 8.dp else 16.dp)
+            .heightIn(min = height)
             .rise(sources)
             .semantics(mergeDescendants = true) {
                 contentDescription = count
                 onClick(label = "Open references", action = null)
             },
-    )
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (number in listed.take(3)) {
+                    Badge(containerColor = colors.secondaryContainer, contentColor = colors.onSecondaryContainer) {
+                        Text(number.toString(), style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"))
+                    }
+                }
+            }
+            Text(count, style = ButtonDefaults.textStyleFor(height))
+            Icon(Icons.Chevron, contentDescription = null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+        }
+    }
 }
 
 private const val REPORT_EMAIL = "rasagyavatsal@outlook.com"
@@ -228,8 +238,16 @@ private fun ActionButton(
         interactionSource = interactions,
         modifier = modifier.semantics { onClick(label = label, action = null) },
     ) {
-        // A new icon, such as the tick once copied, fades through the old one on the effects spring.
-        Crossfade(icon, animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(), label = "action") { shown ->
+        // A new icon, such as the tick once copied, scales and fades through the old one on the fast springs.
+        val motion = MaterialTheme.motionScheme
+        AnimatedContent(
+            icon,
+            transitionSpec = {
+                (fadeIn(motion.fastEffectsSpec()) + scaleIn(motion.fastSpatialSpec(), initialScale = 0.6f))
+                    .togetherWith(fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.6f))
+            },
+            label = "action",
+        ) { shown ->
             Icon(shown, contentDescription = description, Modifier.size(if (compact) ActionIcon else 20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

@@ -6,6 +6,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.expandHorizontally
@@ -22,9 +23,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -146,7 +151,7 @@ private fun Thumb(
         if (!wave) return@LaunchedEffect
         waving.snapTo(0f)
         waving.animateTo(
-            1f,
+            0f,
             keyframes {
                 durationMillis = 900
                 delayMillis = 1800
@@ -300,7 +305,11 @@ fun AnswerFeedback(
                 ModalBottomSheet({ open = false }, sheetState = sheet) {
                     BarsFollowTheme()
                     Column(
-                        Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp).semantics { paneTitle = "Feedback" },
+                        Modifier
+                            .verticalScroll(rememberScrollState())
+                            .imePadding()
+                            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp)
+                            .semantics { paneTitle = "Feedback" },
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Text(
@@ -345,37 +354,45 @@ fun AnswerFeedback(
     }
 }
 
-/** A check that shows for a moment after a comment is sent. */
+/** A check that springs in and fades out after a comment is sent. */
 @Composable
 private fun SentCheck() {
+    val motion = MaterialTheme.motionScheme
     val alpha = remember { Animatable(0f) }
+    val scale = remember { Animatable(0.6f) }
     LaunchedEffect(Unit) {
-        alpha.animateTo(
-            0f,
-            keyframes {
-                durationMillis = 2400
-                0f at 0
-                1f at 240
-                1f at 1800
-                0f at 2400
-            },
-        )
+        launch { scale.animateTo(1f, motion.fastSpatialSpec()) }
+        alpha.animateTo(1f, motion.fastEffectsSpec())
+        delay(1600)
+        alpha.animateTo(0f, motion.defaultEffectsSpec())
     }
-    Icon(Icons.Check, contentDescription = null, Modifier.size(18.dp).graphicsLayer { this.alpha = alpha.value }, tint = MaterialTheme.colorScheme.primary)
+    Icon(
+        Icons.Check,
+        contentDescription = null,
+        Modifier.size(18.dp).graphicsLayer {
+            this.alpha = alpha.value
+            scaleX = scale.value
+            scaleY = scale.value
+        },
+        tint = MaterialTheme.colorScheme.primary,
+    )
 }
 
 @Composable
 private fun ReasonChip(text: String, chosen: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    val radius by animateDpAsState(if (chosen) 20.dp else 8.dp, motion.fastSpatialSpec(), label = "chipShape")
     FilterChip(
         selected = chosen,
         onClick = onClick,
         label = { Text(text) },
+        shape = RoundedCornerShape(radius),
         // The check grows in on the spatial spring, so the chips after it slide over rather than jump.
         leadingIcon = {
             AnimatedVisibility(
                 chosen,
-                enter = expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
-                exit = shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+                enter = expandHorizontally(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
+                exit = shrinkHorizontally(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
             ) {
                 Icon(Icons.Check, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize))
             }

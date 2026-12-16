@@ -45,6 +45,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,8 +89,9 @@ fun TaskPage(title: String, onClose: () -> Unit, header: @Composable () -> Unit,
     FullScreenDialog(onClose) { close ->
         // It draws under the system bars, which take their icons' colour from this window, not the app's.
         BarsFollowTheme()
+        val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
         Scaffold(
-            modifier = Modifier.semantics { paneTitle = title },
+            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection).semantics { paneTitle = title },
             // The content pads itself for the keyboard and the navigation bar.
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
@@ -100,6 +102,11 @@ fun TaskPage(title: String, onClose: () -> Unit, header: @Composable () -> Unit,
                     navigationIcon = {
                         IconButton(close, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Close, contentDescription = "Close") }
                     },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
+                    scrollBehavior = scrollBehavior,
                     windowInsets = TopAppBarDefaults.windowInsets,
                 )
             },
@@ -134,12 +141,14 @@ fun TaskPage(title: String, onClose: () -> Unit, header: @Composable () -> Unit,
 fun FullScreenDialog(onClose: () -> Unit, content: @Composable (close: () -> Unit) -> Unit) {
     var closing by remember { mutableStateOf(false) }
     val leave = remember { Animatable(1f) }
+    val leaveFade = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
     val motion = MaterialTheme.motionScheme
     val close: () -> Unit = {
         if (!closing) {
             closing = true
             scope.launch {
+                launch { leaveFade.animateTo(0f, motion.fastEffectsSpec()) }
                 leave.animateTo(0f, motion.fastSpatialSpec())
                 onClose()
             }
@@ -152,7 +161,11 @@ fun FullScreenDialog(onClose: () -> Unit, content: @Composable (close: () -> Uni
             generateSequence(view.parent) { it.parent }.filterIsInstance<DialogWindowProvider>().firstOrNull()?.window?.setWindowAnimations(0)
         }
         val enter = remember { Animatable(0f) }
-        LaunchedEffect(Unit) { enter.animateTo(1f, motion.defaultSpatialSpec()) }
+        val enterFade = remember { Animatable(0f) }
+        LaunchedEffect(Unit) {
+            launch { enterFade.animateTo(1f, motion.defaultEffectsSpec()) }
+            enter.animateTo(1f, motion.defaultSpatialSpec())
+        }
         // How far a back gesture has gone, and from which edge.
         var back by remember { mutableFloatStateOf(0f) }
         var fromLeft by remember { mutableStateOf(true) }
@@ -171,10 +184,10 @@ fun FullScreenDialog(onClose: () -> Unit, content: @Composable (close: () -> Uni
         val corner = with(LocalDensity.current) { BackCorner.toPx() }
         Box(
             Modifier.fillMaxSize().graphicsLayer {
-                val shown = (enter.value * leave.value).coerceIn(0f, 1f)
-                alpha = shown
-                // In from, and out to, a little below where it rests.
-                translationY = (1f - shown) * RiseFraction * size.height
+                alpha = (enterFade.value * leaveFade.value).coerceIn(0f, 1f)
+                // In from, and out to, a little below where it rests; spatial spring keeps its natural settle.
+                val lift = enter.value * leave.value
+                translationY = (1f - lift) * RiseFraction * size.height
                 val scale = 1f - BackScale * back
                 scaleX = scale
                 scaleY = scale
