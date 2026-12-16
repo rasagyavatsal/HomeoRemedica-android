@@ -298,6 +298,7 @@ fun AnswerFeedback(
                 val sheet = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
                 val scope = rememberCoroutineScope()
                 ModalBottomSheet({ open = false }, sheetState = sheet) {
+                    BarsFollowTheme()
                     Column(
                         Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp).semantics { paneTitle = "Feedback" },
                         verticalArrangement = Arrangement.spacedBy(16.dp),

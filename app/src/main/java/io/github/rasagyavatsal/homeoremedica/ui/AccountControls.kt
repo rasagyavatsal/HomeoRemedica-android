@@ -111,7 +111,7 @@ fun DeleteAccountDialog(onDelete: suspend () -> Unit, onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = { if (!working) onClose() },
         icon = { Icon(Icons.Trash, contentDescription = null) },
-        title = { Text("Delete your account?") },
+        title = { Text("Delete your account?", style = MaterialTheme.typography.headlineSmallEmphasized) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("This permanently deletes the account and every chat saved to it. It cannot be undone.")
@@ -255,9 +255,13 @@ private fun SegmentedActions(actions: List<AccountAction>, close: () -> Unit) {
                 shapes = ListItemDefaults.segmentedShapes(index, actions.size),
                 leadingContent = { Icon(action.icon, contentDescription = null) },
                 colors = if (action.danger) {
-                    ListItemDefaults.segmentedColors(contentColor = colors.error, leadingContentColor = colors.error)
+                    ListItemDefaults.segmentedColors(
+                        containerColor = colors.surfaceContainerHigh,
+                        contentColor = colors.error,
+                        leadingContentColor = colors.error,
+                    )
                 } else {
-                    ListItemDefaults.segmentedColors()
+                    ListItemDefaults.segmentedColors(containerColor = colors.surfaceContainerHigh)
                 },
                 modifier = Modifier.semantics { role = Role.Button },
             ) {

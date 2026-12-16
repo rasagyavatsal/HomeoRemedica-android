@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -167,7 +168,10 @@ private fun References(sources: List<Citation>, cited: Set<Int>, active: Int?, o
             }
         },
         trailingIcon = { Icon(Icons.Chevron, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
-        colors = if (highlighted) AssistChipDefaults.assistChipColors(containerColor = colors.secondaryContainer) else AssistChipDefaults.assistChipColors(),
+        shape = CircleShape,
+        colors = AssistChipDefaults.assistChipColors(
+            containerColor = if (highlighted) colors.secondaryContainer else colors.surfaceContainerLow,
+        ),
         border = if (highlighted) null else AssistChipDefaults.assistChipBorder(enabled = true),
         modifier = Modifier
             .padding(top = if (LocalCompact.current) 8.dp else 16.dp)

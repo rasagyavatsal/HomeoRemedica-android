@@ -148,7 +148,8 @@ fun SourceSheet(
     val scope = rememberCoroutineScope()
     val close = { scope.launch { sheet.hide() }.invokeOnCompletion { onClose() } }
     ModalBottomSheet(onClose, sheetState = sheet, modifier = Modifier.semantics { paneTitle = "Source" }) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        BarsFollowTheme()
+        Box(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp)) {
             if (pages.size > 1) PageCount(pages.size, pager.currentPage, Modifier.align(Alignment.Center))
             IconButton({ close() }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.align(Alignment.CenterEnd)) { Icon(Icons.Close, contentDescription = "Close source") }
         }
@@ -161,7 +162,7 @@ fun SourceSheet(
                     shown,
                     rating(shown),
                     onRate?.let { rate -> { choice: Rating? -> rate(shown, choice) } },
-                    Modifier.padding(start = 24.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
+                    Modifier.padding(start = 24.dp, end = 12.dp, top = 0.dp, bottom = 12.dp),
                 )
                 HorizontalDivider()
                 Passage(
@@ -204,7 +205,7 @@ private fun SourceHeader(
     val colors = MaterialTheme.colorScheme
     // A narrow panel, such as a phone's in landscape, puts the thumbs under the book, so its name keeps its words whole.
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val stacked = maxWidth < 360.dp
+        val stacked = maxWidth < 280.dp
         val rate = @Composable { modifier: Modifier ->
             if (onRate != null) RatingButtons(rating, onRate, "Rate this passage", "Relevant", "Not relevant", modifier)
         }

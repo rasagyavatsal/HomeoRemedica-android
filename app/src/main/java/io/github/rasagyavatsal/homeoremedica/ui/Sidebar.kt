@@ -434,7 +434,7 @@ private fun SearchField(search: TextFieldState, modifier: Modifier) {
 @Composable
 private fun ChatItem(chat: ChatSummary, active: Boolean, onOpen: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     var menu by rememberSaveable { mutableStateOf(false) }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         BoxWithConstraints(Modifier.weight(1f)) {
             // The item measures its label against its own width, not what its icon and padding leave of it, so a
             // long title would run on under the menu button; this keeps it, and its ellipsis, inside the item.

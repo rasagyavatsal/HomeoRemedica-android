@@ -129,9 +129,9 @@ private fun BlockView(
         is Block.Heading -> InlineText(
             block.inlines,
             when {
-                passage -> MaterialTheme.typography.labelMedium.copy(color = colors.onSurfaceVariant)
-                block.level == 1 -> MaterialTheme.typography.titleLarge.copy(color = colors.onSurface)
-                else -> MaterialTheme.typography.titleMedium.copy(color = colors.onSurface)
+                passage -> MaterialTheme.typography.labelMediumEmphasized.copy(color = colors.onSurfaceVariant)
+                block.level == 1 -> MaterialTheme.typography.titleLargeEmphasized.copy(color = colors.onSurface)
+                else -> MaterialTheme.typography.titleMediumEmphasized.copy(color = colors.onSurface)
             },
             colors,
             onCitation,

@@ -238,6 +238,7 @@ fun LegalPage(page: LegalPageName, onOpen: (LegalPageName) -> Unit, onClose: () 
                 // phones choose the theme in the account sheet.
                 LargeFlexibleTopAppBar(
                     title = { Text(page.title, modifier = Modifier.semantics { heading() }) },
+                    subtitle = { Text("Effective $EFFECTIVE") },
                     scrollBehavior = bar,
                     navigationIcon = { IconButton(close, shapes = IconButtonDefaults.shapes()) { Icon(Icons.ArrowLeft, contentDescription = "Back to HomeoRemedica") } },
                     actions = { if (!compact) ThemeToggle() },
@@ -256,14 +257,13 @@ fun LegalPage(page: LegalPageName, onOpen: (LegalPageName) -> Unit, onClose: () 
                     val body = type.bodyLarge.copy(color = colors.onSurface)
                     SelectionContainer {
                         Column(Modifier.padding(top = 8.dp, bottom = 48.dp)) {
-                            Text("Effective $EFFECTIVE", style = type.labelLarge, color = colors.onSurfaceVariant)
                             for (section in if (page == LegalPageName.Privacy) Privacy else Terms) {
                                 when (section) {
                                     is Section.Heading -> Text(
                                         section.text,
-                                        style = type.titleMedium,
+                                        style = type.titleMediumEmphasized,
                                         color = colors.onSurface,
-                                        modifier = Modifier.padding(top = 32.dp).semantics { heading() },
+                                        modifier = Modifier.padding(top = 28.dp).semantics { heading() },
                                     )
                                     is Section.Paragraph -> Text(
                                         buildAnnotatedString { section.text.build(this, links) },

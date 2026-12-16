@@ -62,6 +62,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -133,6 +136,7 @@ private val OpenSourceSaver = listSaver<OpenSource?, Long>(
     restore = { saved -> OpenSource(saved[0], saved[1].toInt()) },
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(viewModel: ChatViewModel, footer: (@Composable () -> Unit)? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -153,6 +157,7 @@ fun ChatScreen(viewModel: ChatViewModel, footer: (@Composable () -> Unit)? = nul
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(
     state: ChatState,
@@ -246,13 +251,17 @@ fun ChatScreen(
                 pull = pull,
             )
         }
+        val topBarState = rememberTopAppBarState()
+        LaunchedEffect(state.id) { topBarState.contentOffset = 0f }
+        val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(topBarState)
         val chat = @Composable { modifier: Modifier ->
-            Column(modifier.imePadding()) {
+            Column(modifier.nestedScroll(scrollBehavior.nestedScrollConnection).imePadding()) {
                 ChatTopBar(
                     state.title.ifEmpty { "New chat" },
                     onMenu = if (compact) ({ panel = true }) else null,
                     // A chat with nothing in it is already new.
                     onNewChat = if (compact && state.messages.isNotEmpty()) onNewChat else null,
+                    scrollBehavior = scrollBehavior,
                 )
                 // Each chat's messages play their entrance when it opens.
                 CompositionLocalProvider(LocalEntrances provides remember(state.id) { Entrances() }) {
@@ -349,7 +358,7 @@ fun ChatScreen(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChatTopBar(title: String, onMenu: (() -> Unit)?, onNewChat: (() -> Unit)?) {
+private fun ChatTopBar(title: String, onMenu: (() -> Unit)?, onNewChat: (() -> Unit)?, scrollBehavior: TopAppBarScrollBehavior) {
     val motion = MaterialTheme.motionScheme
     // A new title, such as a new chat's question, fades through the old one on the effects springs.
     val heading = @Composable {
@@ -361,13 +370,17 @@ private fun ChatTopBar(title: String, onMenu: (() -> Unit)?, onNewChat: (() -> U
             Text(shown, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
         }
     }
-    val colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+    val colors = TopAppBarDefaults.topAppBarColors(
+        containerColor = MaterialTheme.colorScheme.surface,
+        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+    )
     if (onMenu == null) {
         // The rail beside it takes the start edge, and a display cutout there with it.
         TopAppBar(
             title = heading,
             subtitle = {},
             colors = colors,
+            scrollBehavior = scrollBehavior,
             windowInsets = TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top),
         )
         return
@@ -398,6 +411,7 @@ private fun ChatTopBar(title: String, onMenu: (() -> Unit)?, onNewChat: (() -> U
             }
         },
         colors = colors,
+        scrollBehavior = scrollBehavior,
     )
 }
 
@@ -649,7 +663,7 @@ private fun Composer(state: ChatState, onDraftChange: (String) -> Unit, onSubmit
         onValueChange = onDraftChange,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp, max = 240.dp)
+            .heightIn(max = 240.dp)
             .onPreviewKeyEvent { event ->
                 // Enter sends; Shift+Enter adds a line.
                 val enter = event.key == Key.Enter || event.key == Key.NumPadEnter

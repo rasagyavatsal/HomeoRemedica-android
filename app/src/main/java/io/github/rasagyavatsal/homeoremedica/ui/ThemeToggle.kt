@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -97,6 +98,12 @@ fun ThemePicker(modifier: Modifier = Modifier) {
                     last -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
+                colors = ToggleButtonDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    checkedContainerColor = MaterialTheme.colorScheme.primary,
+                    checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
                 modifier = Modifier
                     .weight(1f)
                     .semantics {
@@ -121,6 +128,7 @@ fun DynamicColorSwitch(modifier: Modifier = Modifier) {
         checked = control.dynamic,
         onCheckedChange = { control.setDynamic(it) },
         shapes = ListItemDefaults.segmentedShapes(0, 1),
+        colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         leadingContent = { Icon(Icons.Palette, contentDescription = null) },
         supportingContent = { Text("Match the app to your wallpaper") },
         trailingContent = { Switch(checked = control.dynamic, onCheckedChange = null) },
