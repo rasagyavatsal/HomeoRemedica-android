@@ -79,7 +79,7 @@ private val MediumButton = ButtonDefaults.MediumContainerHeight
 
 private enum class Mode(val title: String, val lead: String) {
     SignIn("Sign in", "Keep your chats on every device you use."),
-    SignUp("Create an account", "Save your chats, and rate answers to make them better."),
+    SignUp("Create an account", "Keep your chats and ratings on every device you use."),
     Reset("Reset your password", "We’ll email you a link to choose a new one."),
 }
 
