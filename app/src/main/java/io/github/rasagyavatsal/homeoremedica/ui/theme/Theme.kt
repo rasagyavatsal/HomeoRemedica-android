@@ -47,7 +47,6 @@ private fun variableFamily(resId: Int): FontFamily {
 }
 
 object Fonts {
-    val mono = FontFamily.Monospace
     val sans = variableFamily(R.font.manrope)
     val brand = sans
 }

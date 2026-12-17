@@ -165,7 +165,7 @@ private fun BlockView(
         }
         is Block.CodeBlock -> Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerHigh) {
             Box(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp)) {
-                BasicText(block.code, style = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface, fontFamily = Fonts.mono), softWrap = false)
+                BasicText(block.code, style = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface), softWrap = false)
             }
         }
         Block.Rule -> HorizontalDivider()
@@ -249,7 +249,7 @@ private fun annotate(inlines: List<Inline>, colors: ColorScheme, links: Boolean)
                 )
                 is Inline.Emphasis -> withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(inline.children) }
                 is Inline.Strong -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(inline.children) }
-                is Inline.Code -> withStyle(SpanStyle(fontFamily = Fonts.mono, fontSize = 0.8.em, background = colors.surfaceContainerHigh)) {
+                is Inline.Code -> withStyle(SpanStyle(fontSize = 0.8.em, background = colors.surfaceContainerHigh)) {
                     append(inline.code)
                 }
                 is Inline.Link -> if (!links) append(inline.children) else withLink(
