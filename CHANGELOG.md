@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.13.0](https://github.com/rasagyavatsal/homeoremedica-android/compare/v3.12.0...v3.13.0) (2026-12-17)
+
+
+### Features
+
+* save guest chats and ratings via anonymous Firebase auth and convert on sign-in ([5fd3c8d](https://github.com/rasagyavatsal/homeoremedica-android/commit/5fd3c8dab26ac613583b2f76cb6976b198a6dd58))
+
 ## [3.12.0](https://github.com/rasagyavatsal/homeoremedica-android/compare/v3.11.0...v3.12.0) (2026-12-17)
 
 
