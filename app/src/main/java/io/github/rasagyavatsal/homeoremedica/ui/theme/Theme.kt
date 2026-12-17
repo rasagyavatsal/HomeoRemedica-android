@@ -49,7 +49,7 @@ private fun variableFamily(resId: Int): FontFamily {
 object Fonts {
     val mono = FontFamily.Monospace
     val sans = variableFamily(R.font.manrope)
-    val brand = variableFamily(R.font.fraunces)
+    val brand = sans
 }
 
 // Material 3 colour schemes generated from the brand's herb green, #3D6B4F, with Material's tonal spot scheme.
@@ -136,7 +136,7 @@ private val DarkScheme = darkColorScheme(
 fun windowBackground(dark: Boolean): Color = if (dark) DarkScheme.surface else LightScheme.surface
 
 /**
- * Fraunces leads each screen and Manrope handles controls. Typography() leaves
+ * Manrope is used throughout the Material type scale. Typography() leaves
  * each emphasized style equal to its baseline one, so they are spelled out here with Material 3 Expressive's
  * weights: medium for display, headline, title large and body, bold for the smaller titles and the labels.
  */
