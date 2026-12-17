@@ -1,5 +1,21 @@
 # Changelog
 
+## [3.12.0](https://github.com/rasagyavatsal/homeoremedica-android/compare/v3.11.0...v3.12.0) (2026-12-17)
+
+
+### Features
+
+* pair Newsreader headings and answers with DM Sans controls ([47728bb](https://github.com/rasagyavatsal/homeoremedica-android/commit/47728bb816b1c62696c59767c1c794e1d0767bb4))
+* **ui:** use Source Sans 3 fonts matching web ([e952bba](https://github.com/rasagyavatsal/homeoremedica-android/commit/e952bba5ec3ebbb66a0b815afbbf8d12a8c849de))
+* use Manrope for branding, headings and replies ([d112753](https://github.com/rasagyavatsal/homeoremedica-android/commit/d1127535f097709a08da93ad9d230fbc19f0c65d))
+* use upright Fraunces and Manrope throughout ([c632daa](https://github.com/rasagyavatsal/homeoremedica-android/commit/c632daa5ea01c37d328e902543ed0b117e230353))
+
+
+### Bug Fixes
+
+* keep Markdown code in the shared Manrope family ([e164fc0](https://github.com/rasagyavatsal/homeoremedica-android/commit/e164fc06bec194eea228a267304a029d69324764))
+* preserve Manrope weight across the slanted Android wordmark ([7b95bc9](https://github.com/rasagyavatsal/homeoremedica-android/commit/7b95bc9149728971503385a192f70f9ad00135c4))
+
 ## [3.11.0](https://github.com/rasagyavatsal/homeoremedica-android/compare/v3.10.0...v3.11.0) (2026-12-16)
 
 
