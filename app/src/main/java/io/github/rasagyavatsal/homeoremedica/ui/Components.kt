@@ -19,8 +19,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -78,7 +78,9 @@ fun Brand(modifier: Modifier = Modifier, fontSize: TextUnit = 23.sp, pen: () -> 
     val colors = MaterialTheme.colorScheme
     BasicText(
         buildAnnotatedString {
-            withStyle(SpanStyle(color = colors.primary, fontStyle = FontStyle.Italic)) { append("Homeo") }
+            // Slant the same Manrope face so Android keeps the wordmark at one weight.
+            val homeo = SpanStyle(color = colors.primary, textGeometricTransform = TextGeometricTransform(skewX = -0.2f))
+            withStyle(homeo) { append("Homeo") }
             append("Remedica")
         },
         style = TextStyle(
