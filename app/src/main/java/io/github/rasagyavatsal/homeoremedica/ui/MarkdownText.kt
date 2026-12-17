@@ -71,7 +71,7 @@ fun MarkdownText(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val body = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface)
+    val body = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface, fontFamily = Fonts.brand)
     Column(modifier) {
         Blocks(blocks, body, colors, onCitation, citationLabel, passage = false)
     }
@@ -131,7 +131,7 @@ private fun BlockView(
             when {
                 passage -> MaterialTheme.typography.labelMediumEmphasized.copy(color = colors.onSurfaceVariant)
                 block.level == 1 -> MaterialTheme.typography.titleLargeEmphasized.copy(color = colors.onSurface)
-                else -> MaterialTheme.typography.titleMediumEmphasized.copy(color = colors.onSurface)
+                else -> MaterialTheme.typography.titleMediumEmphasized.copy(color = colors.onSurface, fontFamily = Fonts.brand)
             },
             colors,
             onCitation,

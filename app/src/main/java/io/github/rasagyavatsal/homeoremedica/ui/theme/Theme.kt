@@ -40,28 +40,21 @@ import androidx.compose.material3.lightColorScheme
 import io.github.rasagyavatsal.homeoremedica.R
 
 @OptIn(ExperimentalTextApi::class)
-private fun sourceSans(weight: FontWeight, style: FontStyle = FontStyle.Normal) = Font(
-    resId = if (style == FontStyle.Italic) R.font.source_sans_3_italic else R.font.source_sans_3,
-    weight = weight,
-    style = style,
-    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
-)
+private fun variableFamily(regular: Int, italic: Int): FontFamily {
+    val weights = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
+    return FontFamily(weights.flatMap { weight ->
+        val settings = FontVariation.Settings(FontVariation.weight(weight.weight))
+        listOf(
+            Font(regular, weight, FontStyle.Normal, variationSettings = settings),
+            Font(italic, weight, FontStyle.Italic, variationSettings = settings),
+        )
+    })
+}
 
-/** Faces used across the app: Source Sans 3 for UI text and the wordmark, and monospace for code. */
 object Fonts {
-    val mono: FontFamily = FontFamily.Monospace
-    val sans: FontFamily = FontFamily(
-        sourceSans(FontWeight.Normal),
-        sourceSans(FontWeight.Normal, FontStyle.Italic),
-        sourceSans(FontWeight.Medium),
-        sourceSans(FontWeight.Medium, FontStyle.Italic),
-        sourceSans(FontWeight.SemiBold),
-        sourceSans(FontWeight.SemiBold, FontStyle.Italic),
-        sourceSans(FontWeight.Bold),
-        sourceSans(FontWeight.Bold, FontStyle.Italic),
-    )
-    /** The wordmark's face. */
-    val brand: FontFamily = sans
+    val mono = FontFamily.Monospace
+    val sans = variableFamily(R.font.dm_sans, R.font.dm_sans_italic)
+    val brand = variableFamily(R.font.newsreader, R.font.newsreader_italic)
 }
 
 // Material 3 colour schemes generated from the brand's herb green, #3D6B4F, with Material's tonal spot scheme.
@@ -148,22 +141,22 @@ private val DarkScheme = darkColorScheme(
 fun windowBackground(dark: Boolean): Color = if (dark) DarkScheme.surface else LightScheme.surface
 
 /**
- * Material's type scale in Source Sans 3, with its emphasized styles for what leads a screen. Typography() leaves
+ * Newsreader leads each screen and DM Sans handles controls. Typography() leaves
  * each emphasized style equal to its baseline one, so they are spelled out here with Material 3 Expressive's
  * weights: medium for display, headline, title large and body, bold for the smaller titles and the labels.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private val Typography = Typography().let { base ->
-    fun TextStyle.face() = copy(fontFamily = Fonts.sans)
-    fun TextStyle.weighted(weight: FontWeight) = copy(fontFamily = Fonts.sans, fontWeight = weight)
+    fun TextStyle.face(family: FontFamily = Fonts.sans) = copy(fontFamily = family)
+    fun TextStyle.weighted(weight: FontWeight, family: FontFamily = Fonts.sans) = copy(fontFamily = family, fontWeight = weight)
     Typography(
-        displayLarge = base.displayLarge.face(),
-        displayMedium = base.displayMedium.face(),
-        displaySmall = base.displaySmall.face(),
-        headlineLarge = base.headlineLarge.face(),
-        headlineMedium = base.headlineMedium.face(),
-        headlineSmall = base.headlineSmall.face(),
-        titleLarge = base.titleLarge.face(),
+        displayLarge = base.displayLarge.face(Fonts.brand),
+        displayMedium = base.displayMedium.face(Fonts.brand),
+        displaySmall = base.displaySmall.face(Fonts.brand),
+        headlineLarge = base.headlineLarge.face(Fonts.brand),
+        headlineMedium = base.headlineMedium.face(Fonts.brand),
+        headlineSmall = base.headlineSmall.face(Fonts.brand),
+        titleLarge = base.titleLarge.face(Fonts.brand),
         titleMedium = base.titleMedium.face(),
         titleSmall = base.titleSmall.face(),
         bodyLarge = base.bodyLarge.face(),
@@ -172,13 +165,13 @@ private val Typography = Typography().let { base ->
         labelLarge = base.labelLarge.face(),
         labelMedium = base.labelMedium.face(),
         labelSmall = base.labelSmall.face(),
-        displayLargeEmphasized = base.displayLarge.weighted(FontWeight.Medium),
-        displayMediumEmphasized = base.displayMedium.weighted(FontWeight.Medium),
-        displaySmallEmphasized = base.displaySmall.weighted(FontWeight.Medium),
-        headlineLargeEmphasized = base.headlineLarge.weighted(FontWeight.Medium),
-        headlineMediumEmphasized = base.headlineMedium.weighted(FontWeight.Medium),
-        headlineSmallEmphasized = base.headlineSmall.weighted(FontWeight.Medium),
-        titleLargeEmphasized = base.titleLarge.weighted(FontWeight.Medium),
+        displayLargeEmphasized = base.displayLarge.weighted(FontWeight.Medium, Fonts.brand),
+        displayMediumEmphasized = base.displayMedium.weighted(FontWeight.Medium, Fonts.brand),
+        displaySmallEmphasized = base.displaySmall.weighted(FontWeight.Medium, Fonts.brand),
+        headlineLargeEmphasized = base.headlineLarge.weighted(FontWeight.Medium, Fonts.brand),
+        headlineMediumEmphasized = base.headlineMedium.weighted(FontWeight.Medium, Fonts.brand),
+        headlineSmallEmphasized = base.headlineSmall.weighted(FontWeight.Medium, Fonts.brand),
+        titleLargeEmphasized = base.titleLarge.weighted(FontWeight.Medium, Fonts.brand),
         titleMediumEmphasized = base.titleMedium.weighted(FontWeight.Bold),
         titleSmallEmphasized = base.titleSmall.weighted(FontWeight.Bold),
         bodyLargeEmphasized = base.bodyLarge.weighted(FontWeight.Medium),
