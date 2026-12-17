@@ -19,7 +19,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
@@ -70,7 +69,7 @@ fun Modifier.penStroke(pen: () -> Float): Modifier = drawWithContent {
 }
 
 /**
- * The name: an italic Homeo in the primary colour and an upright Remedica. [pen] is how much of it is written
+ * The name: Homeo in the primary colour followed by Remedica. [pen] is how much of it is written
  * out, left to right.
  */
 @Composable
@@ -78,7 +77,7 @@ fun Brand(modifier: Modifier = Modifier, fontSize: TextUnit = 23.sp, pen: () -> 
     val colors = MaterialTheme.colorScheme
     BasicText(
         buildAnnotatedString {
-            withStyle(SpanStyle(color = colors.primary, fontStyle = FontStyle.Italic)) { append("Homeo") }
+            withStyle(SpanStyle(color = colors.primary)) { append("Homeo") }
             append("Remedica")
         },
         style = TextStyle(

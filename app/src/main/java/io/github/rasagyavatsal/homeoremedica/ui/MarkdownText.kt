@@ -38,7 +38,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -248,7 +247,7 @@ private fun annotate(inlines: List<Inline>, colors: ColorScheme, links: Boolean)
                 is Inline.Text -> append(
                     if (inlines.getOrNull(index + 1) is Inline.Citation && inline.text.endsWith(' ')) inline.text.dropLast(1) + '\u00A0' else inline.text,
                 )
-                is Inline.Emphasis -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(inline.children) }
+                is Inline.Emphasis -> withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(inline.children) }
                 is Inline.Strong -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(inline.children) }
                 is Inline.Code -> withStyle(SpanStyle(fontFamily = Fonts.mono, fontSize = 0.8.em, background = colors.surfaceContainerHigh)) {
                     append(inline.code)

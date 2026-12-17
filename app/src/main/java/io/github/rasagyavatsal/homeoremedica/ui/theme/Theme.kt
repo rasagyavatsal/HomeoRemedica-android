@@ -26,7 +26,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
@@ -40,21 +39,17 @@ import androidx.compose.material3.lightColorScheme
 import io.github.rasagyavatsal.homeoremedica.R
 
 @OptIn(ExperimentalTextApi::class)
-private fun variableFamily(regular: Int, italic: Int): FontFamily {
+private fun variableFamily(resId: Int): FontFamily {
     val weights = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
-    return FontFamily(weights.flatMap { weight ->
-        val settings = FontVariation.Settings(FontVariation.weight(weight.weight))
-        listOf(
-            Font(regular, weight, FontStyle.Normal, variationSettings = settings),
-            Font(italic, weight, FontStyle.Italic, variationSettings = settings),
-        )
+    return FontFamily(weights.map { weight ->
+        Font(resId, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
     })
 }
 
 object Fonts {
     val mono = FontFamily.Monospace
-    val sans = variableFamily(R.font.dm_sans, R.font.dm_sans_italic)
-    val brand = variableFamily(R.font.newsreader, R.font.newsreader_italic)
+    val sans = variableFamily(R.font.manrope)
+    val brand = variableFamily(R.font.fraunces)
 }
 
 // Material 3 colour schemes generated from the brand's herb green, #3D6B4F, with Material's tonal spot scheme.
@@ -141,7 +136,7 @@ private val DarkScheme = darkColorScheme(
 fun windowBackground(dark: Boolean): Color = if (dark) DarkScheme.surface else LightScheme.surface
 
 /**
- * Newsreader leads each screen and DM Sans handles controls. Typography() leaves
+ * Fraunces leads each screen and Manrope handles controls. Typography() leaves
  * each emphasized style equal to its baseline one, so they are spelled out here with Material 3 Expressive's
  * weights: medium for display, headline, title large and body, bold for the smaller titles and the labels.
  */
