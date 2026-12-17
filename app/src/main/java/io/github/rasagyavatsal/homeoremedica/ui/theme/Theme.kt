@@ -23,9 +23,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -37,11 +39,29 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import io.github.rasagyavatsal.homeoremedica.R
 
-/** Faces beside Material's type scale: monospace for code, and the serif of the name and the greeting. */
+@OptIn(ExperimentalTextApi::class)
+private fun sourceSans(weight: FontWeight, style: FontStyle = FontStyle.Normal) = Font(
+    resId = if (style == FontStyle.Italic) R.font.source_sans_3_italic else R.font.source_sans_3,
+    weight = weight,
+    style = style,
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+)
+
+/** Faces used across the app: Source Sans 3 for UI text and the wordmark, and monospace for code. */
 object Fonts {
     val mono: FontFamily = FontFamily.Monospace
-    /** The wordmark's face only. */
-    val brand: FontFamily = FontFamily(Font(R.font.instrument_serif), Font(R.font.instrument_serif_italic, style = FontStyle.Italic))
+    val sans: FontFamily = FontFamily(
+        sourceSans(FontWeight.Normal),
+        sourceSans(FontWeight.Normal, FontStyle.Italic),
+        sourceSans(FontWeight.Medium),
+        sourceSans(FontWeight.Medium, FontStyle.Italic),
+        sourceSans(FontWeight.SemiBold),
+        sourceSans(FontWeight.SemiBold, FontStyle.Italic),
+        sourceSans(FontWeight.Bold),
+        sourceSans(FontWeight.Bold, FontStyle.Italic),
+    )
+    /** The wordmark's face. */
+    val brand: FontFamily = sans
 }
 
 // Material 3 colour schemes generated from the brand's herb green, #3D6B4F, with Material's tonal spot scheme.
@@ -128,30 +148,30 @@ private val DarkScheme = darkColorScheme(
 fun windowBackground(dark: Boolean): Color = if (dark) DarkScheme.surface else LightScheme.surface
 
 /**
- * Material's type scale in the system's sans face, with its emphasized styles for what leads a screen; the name
- * uses [Fonts.brand]. Typography() leaves each emphasized style equal to its baseline one, so they are spelled
- * out here with Material 3 Expressive's weights: medium for display, headline, title large and body, bold for
- * the smaller titles and the labels.
+ * Material's type scale in Source Sans 3, with its emphasized styles for what leads a screen. Typography() leaves
+ * each emphasized style equal to its baseline one, so they are spelled out here with Material 3 Expressive's
+ * weights: medium for display, headline, title large and body, bold for the smaller titles and the labels.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private val Typography = Typography().let { base ->
-    fun TextStyle.weighted(weight: FontWeight) = copy(fontWeight = weight)
+    fun TextStyle.face() = copy(fontFamily = Fonts.sans)
+    fun TextStyle.weighted(weight: FontWeight) = copy(fontFamily = Fonts.sans, fontWeight = weight)
     Typography(
-        displayLarge = base.displayLarge,
-        displayMedium = base.displayMedium,
-        displaySmall = base.displaySmall,
-        headlineLarge = base.headlineLarge,
-        headlineMedium = base.headlineMedium,
-        headlineSmall = base.headlineSmall,
-        titleLarge = base.titleLarge,
-        titleMedium = base.titleMedium,
-        titleSmall = base.titleSmall,
-        bodyLarge = base.bodyLarge,
-        bodyMedium = base.bodyMedium,
-        bodySmall = base.bodySmall,
-        labelLarge = base.labelLarge,
-        labelMedium = base.labelMedium,
-        labelSmall = base.labelSmall,
+        displayLarge = base.displayLarge.face(),
+        displayMedium = base.displayMedium.face(),
+        displaySmall = base.displaySmall.face(),
+        headlineLarge = base.headlineLarge.face(),
+        headlineMedium = base.headlineMedium.face(),
+        headlineSmall = base.headlineSmall.face(),
+        titleLarge = base.titleLarge.face(),
+        titleMedium = base.titleMedium.face(),
+        titleSmall = base.titleSmall.face(),
+        bodyLarge = base.bodyLarge.face(),
+        bodyMedium = base.bodyMedium.face(),
+        bodySmall = base.bodySmall.face(),
+        labelLarge = base.labelLarge.face(),
+        labelMedium = base.labelMedium.face(),
+        labelSmall = base.labelSmall.face(),
         displayLargeEmphasized = base.displayLarge.weighted(FontWeight.Medium),
         displayMediumEmphasized = base.displayMedium.weighted(FontWeight.Medium),
         displaySmallEmphasized = base.displaySmall.weighted(FontWeight.Medium),

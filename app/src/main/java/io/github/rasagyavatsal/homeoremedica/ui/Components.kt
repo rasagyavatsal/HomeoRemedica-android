@@ -20,9 +20,11 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.rasagyavatsal.homeoremedica.ui.theme.Fonts
 
@@ -79,7 +81,13 @@ fun Brand(modifier: Modifier = Modifier, fontSize: TextUnit = 23.sp, pen: () -> 
             withStyle(SpanStyle(color = colors.primary, fontStyle = FontStyle.Italic)) { append("Homeo") }
             append("Remedica")
         },
-        style = TextStyle(color = colors.onSurface, fontFamily = Fonts.brand, fontSize = fontSize),
+        style = TextStyle(
+            color = colors.onSurface,
+            fontFamily = Fonts.brand,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = fontSize,
+            letterSpacing = (-0.02).em,
+        ),
         modifier = modifier
             .semantics { heading() }
             .penStroke(pen),
