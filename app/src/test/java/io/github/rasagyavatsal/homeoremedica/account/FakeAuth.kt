@@ -9,9 +9,23 @@ class FakeAuth(account: Account? = null) : AuthClient {
     override val google = false
     var verifiedOnRefresh = false
     var failure: AuthException? = null
+    var pendingMerge: String? = null
+    var anonymousUid = "anon-1"
     val calls = mutableListOf<String>()
 
     override suspend fun token(): String = failure?.let { throw it } ?: "token-${account.value?.uid}"
+
+    override suspend fun signInAnonymously() {
+        calls += "signInAnonymously"
+        failure?.let { throw it }
+        if (account.value == null) account.value = Account(anonymousUid, null, null, verified = false, anonymous = true)
+    }
+
+    override fun pendingMergeToken(): String? = pendingMerge
+
+    override fun clearPendingMergeToken(token: String) {
+        if (pendingMerge == token) pendingMerge = null
+    }
 
     override suspend fun signIn(email: String, password: String) {
         calls += "signIn"

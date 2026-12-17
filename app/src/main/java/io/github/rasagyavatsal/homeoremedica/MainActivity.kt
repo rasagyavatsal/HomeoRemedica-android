@@ -74,7 +74,14 @@ class MainActivity : ComponentActivity() {
                     FirebaseAuthClient.create(applicationContext),
                     viewModel,
                     local,
-                    remote = { auth -> AccountLibrary(api, auth::token) },
+                    remote = { auth ->
+                        AccountLibrary(
+                            api,
+                            token = auth::token,
+                            hasSession = { auth.account.value != null },
+                            ensureSession = auth::signInAnonymously,
+                        )
+                    },
                     lastChat = preferences.lastChat,
                 )
             }
@@ -147,7 +154,7 @@ class MainActivity : ComponentActivity() {
                         }
                         val auth = accounts.auth
                         if (signingIn && auth != null) AuthDialog(auth) { signingIn = false }
-                        if (deleting && account.account != null) {
+                        if (deleting && account.account != null && !account.account!!.anonymous) {
                             DeleteAccountDialog(
                                 onDelete = {
                                     accounts.deleteAccount()

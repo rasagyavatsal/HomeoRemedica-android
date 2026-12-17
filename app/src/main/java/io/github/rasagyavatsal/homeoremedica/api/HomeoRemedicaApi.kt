@@ -101,6 +101,10 @@ class HomeoRemedicaApi(
     suspend fun chatRatings(token: String, chatId: String): Map<Long, AnswerRatings> =
         account(token, "api/chats", chatId, "feedback") { readResponse<ChatRatings>(it).ratings }
 
+    /** Move an anonymous guest session's chats and ratings into the signed-in account. */
+    suspend fun mergeAccount(token: String, fromToken: String) =
+        account(token, "api/account/merge", method = "POST", body = AccountJson.encodeToString(MergeAccountRequest(fromToken))) { readEmpty(it) }
+
     /** Delete every chat and then the account itself. */
     suspend fun deleteAccount(token: String) = account(token, "api/account", method = "DELETE") { readEmpty(it) }
 

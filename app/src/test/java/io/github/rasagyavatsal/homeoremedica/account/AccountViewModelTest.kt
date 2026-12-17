@@ -88,12 +88,20 @@ class AccountViewModelTest {
         auth,
         workspace,
         local,
-        remote = { client -> AccountLibrary(HomeoRemedicaApi(server.url("/").toString()), client::token) },
+        remote = { client ->
+            AccountLibrary(
+                HomeoRemedicaApi(server.url("/").toString()),
+                token = client::token,
+                hasSession = { client.account.value != null },
+                ensureSession = client::signInAnonymously,
+            )
+        },
         lastChat = lastChat,
     )
 
     private val verified = Account("u1", "a@b.co", null, verified = true)
     private val unverified = verified.copy(verified = false)
+    private val anonymous = Account("anon-1", null, null, verified = false, anonymous = true)
 
     private fun chat(id: String) = SavedChat(
         id,
@@ -169,12 +177,78 @@ class AccountViewModelTest {
     }
 
     @Test
-    fun signingOutReturnsToTheDevicesChatsInAFreshWorkspace() = runBlocking {
+    fun signingOutReturnsToAGuestLibraryInAFreshWorkspace() = runBlocking {
         val auth = FakeAuth(verified)
         viewModel(auth)
         workspace.awaitAccount()
         auth.signOut()
-        assertEquals(Use(local, fresh = true), workspace.uses.last())
+        val last = workspace.uses.last()
+        assertTrue(last.library is AccountLibrary)
+        assertTrue(last.fresh)
+    }
+
+    @Test
+    fun guestStartsLazyAndCreatesAnonymousSessionOnFirstSave() = runBlocking {
+        val auth = FakeAuth(null)
+        viewModel(auth)
+        val library = workspace.awaitAccount()
+
+        // Reading as a guest before saving does not create an anonymous session or call the server.
+        assertEquals(emptyList<ChatSummary>(), library.list())
+        assertTrue(auth.calls.isEmpty())
+        assertTrue(requests.isEmpty())
+
+        // First save lazily creates an anonymous session and saves to the server without resetting the workspace.
+        val usesBefore = workspace.uses.size
+        library.save(chat("guest-1"))
+        assertEquals(listOf("signInAnonymously"), auth.calls)
+        assertEquals(usesBefore, workspace.uses.size)
+        val put = requests.single { it.method == "PUT" }
+        assertEquals("/api/chats/guest-1", put.path)
+        assertEquals("Bearer token-anon-1", put.getHeader("Authorization"))
+    }
+
+    @Test
+    fun linkingAnonymousAccountToSameUidKeepsWorkspace() = runBlocking {
+        val auth = FakeAuth(anonymous)
+        viewModel(auth)
+        workspace.awaitAccount()
+        val usesBefore = workspace.uses.size
+
+        auth.account.value = Account(anonymous.uid, "a@b.co", "Alice", verified = true, anonymous = false)
+        assertEquals(usesBefore, workspace.uses.size)
+        assertTrue(workspace.notices.isEmpty())
+    }
+
+    @Test
+    fun signingIntoExistingAccountMergesAnonymousSession() = runBlocking {
+        val auth = FakeAuth(anonymous)
+        viewModel(auth)
+        workspace.awaitAccount()
+
+        auth.pendingMerge = "token-anon-1"
+        auth.account.value = verified
+        withTimeout(5_000) {
+            while (auth.pendingMerge != null) yield()
+        }
+
+        val merge = requests.single { it.method == "POST" && it.path == "/api/account/merge" }
+        assertEquals("Bearer token-u1", merge.getHeader("Authorization"))
+        assertEquals("""{"fromToken":"token-anon-1"}""", merge.body.readUtf8())
+    }
+
+    @Test
+    fun migratesLegacyLocalChatsIntoAnonymousSession() = runBlocking {
+        local.save(chat("legacy-1"))
+        val auth = FakeAuth(null)
+        viewModel(auth)
+        withTimeout(5_000) {
+            while (local.list().isNotEmpty()) yield()
+        }
+
+        assertEquals(listOf("signInAnonymously"), auth.calls)
+        val put = requests.single { it.method == "PUT" && it.path == "/api/chats/legacy-1" }
+        assertEquals("Bearer token-anon-1", put.getHeader("Authorization"))
     }
 
     @Test

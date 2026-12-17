@@ -114,8 +114,8 @@ private val Privacy = listOf(
         ),
         lead(
             "Chats.",
-            "Signed in with a verified email, your questions and the answers are saved to your account. Signed out, chats stay " +
-                "on your device and are not stored by us.",
+            "Your questions and the answers are saved to your account, or to an anonymous session on our servers when you use " +
+                "the app without signing in. If you sign in later, your anonymous session moves into your account.",
         ),
         lead(
             "Ratings.",

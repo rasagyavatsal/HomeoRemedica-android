@@ -15,14 +15,18 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import io.github.rasagyavatsal.homeoremedica.BuildConfig
 
@@ -34,6 +38,9 @@ class FirebaseAuthClient private constructor(
     private val googleClientId: String?,
 ) : AuthClient {
     private val current = MutableStateFlow(auth.currentUser?.toAccount())
+    private val anonymousSignIn = Mutex()
+    @Volatile
+    private var pendingMerge: String? = null
     override val account: StateFlow<Account?> = current.asStateFlow()
     override val google: Boolean get() = googleClientId != null
 
@@ -47,15 +54,50 @@ class FirebaseAuthClient private constructor(
         user.getIdToken(false).await().token ?: throw AuthException(SIGN_IN_AGAIN)
     }
 
+    override suspend fun signInAnonymously() = attempt {
+        if (auth.currentUser != null) return@attempt
+        anonymousSignIn.withLock {
+            if (auth.currentUser == null) {
+                auth.signInAnonymously().await()
+                current.value = auth.currentUser?.toAccount()
+            }
+        }
+    }
+
+    override fun pendingMergeToken(): String? = pendingMerge
+
+    override fun clearPendingMergeToken(token: String) {
+        if (pendingMerge == token) pendingMerge = null
+    }
+
+    private suspend fun currentAnonymousToken(): String? =
+        auth.currentUser?.takeIf { it.isAnonymous }?.let { user ->
+            runCatching { user.getIdToken(false).await().token }.getOrNull()
+        }
+
     override suspend fun signIn(email: String, password: String) = attempt {
-        auth.signInWithEmailAndPassword(email, password).await()
+        val anonToken = currentAnonymousToken()
+        if (anonToken != null) pendingMerge = anonToken
+        try {
+            auth.signInWithEmailAndPassword(email, password).await()
+            current.value = auth.currentUser?.toAccount()
+        } catch (failure: Exception) {
+            if (anonToken != null) clearPendingMergeToken(anonToken)
+            throw failure
+        }
         Unit
     }
 
     override suspend fun signUp(email: String, password: String) = attempt {
-        val user = auth.createUserWithEmailAndPassword(email, password).await().user
+        val anonymous = auth.currentUser?.takeIf { it.isAnonymous }
+        val user = if (anonymous != null) {
+            anonymous.linkWithCredential(EmailAuthProvider.getCredential(email, password)).await().user
+        } else {
+            auth.createUserWithEmailAndPassword(email, password).await().user
+        }
         // The account exists either way; a link that fails to send can be sent again from the menu.
         runCatching { user?.sendEmailVerification()?.await() }
+        current.value = auth.currentUser?.toAccount()
         Unit
     }
 
@@ -75,7 +117,28 @@ class FirebaseAuthClient private constructor(
             throw AuthException(SIGN_IN_FAILED)
         }
         val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
-        auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
+        val firebaseCredential = GoogleAuthProvider.getCredential(idToken, null)
+        val anonymous = auth.currentUser?.takeIf { it.isAnonymous }
+        if (anonymous != null) {
+            try {
+                anonymous.linkWithCredential(firebaseCredential).await()
+                current.value = auth.currentUser?.toAccount()
+            } catch (_: FirebaseAuthUserCollisionException) {
+                // This Google account already exists: sign into it and merge the anonymous guest session on the server.
+                val anonToken = currentAnonymousToken()
+                if (anonToken != null) pendingMerge = anonToken
+                try {
+                    auth.signInWithCredential(firebaseCredential).await()
+                    current.value = auth.currentUser?.toAccount()
+                } catch (failure: Exception) {
+                    if (anonToken != null) clearPendingMergeToken(anonToken)
+                    throw failure
+                }
+            }
+        } else {
+            auth.signInWithCredential(firebaseCredential).await()
+            current.value = auth.currentUser?.toAccount()
+        }
         Unit
     }
 
@@ -100,6 +163,7 @@ class FirebaseAuthClient private constructor(
     }
 
     override suspend fun signOut() {
+        pendingMerge = null
         auth.signOut()
         // So the next Google sign-in offers a choice of accounts again.
         try {
@@ -144,7 +208,7 @@ class FirebaseAuthClient private constructor(
     }
 }
 
-private fun FirebaseUser.toAccount() = Account(uid, email, displayName, isEmailVerified)
+private fun FirebaseUser.toAccount() = Account(uid, email, displayName, isEmailVerified, isAnonymous)
 
 /** Run a Firebase call, turning its failures into [AuthException]s with the web app's messages. */
 private suspend fun <T> attempt(block: suspend () -> T): T = try {

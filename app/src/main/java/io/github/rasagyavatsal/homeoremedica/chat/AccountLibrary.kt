@@ -14,17 +14,30 @@ import java.io.IOException
 
 // Ports the web app's account library (src/web/library.ts).
 
-/** Chats saved to the signed-in account through the API; [token] gives a current ID token. */
-class AccountLibrary(private val api: HomeoRemedicaApi, private val token: suspend () -> String) : ChatLibrary, RatingClient {
-    private suspend fun signedIn(): String = try {
+/**
+ * Chats and ratings saved to Firebase through the API. When [hasSession] is false (a guest who has not
+ * saved or rated anything yet), reads stay empty and the first write calls [ensureSession] to start an
+ * anonymous Firebase session.
+ */
+class AccountLibrary(
+    private val api: HomeoRemedicaApi,
+    private val token: suspend () -> String,
+    private val hasSession: () -> Boolean = { true },
+    private val ensureSession: suspend () -> Unit = {},
+) : ChatLibrary, RatingClient {
+    private suspend fun signedIn(createIfMissing: Boolean = false): String = try {
+        if (createIfMissing && !hasSession()) ensureSession()
         token()
     } catch (failure: AuthException) {
         throw ApiException(failure.message ?: SIGN_IN_AGAIN, 401)
     }
 
-    override suspend fun list(): List<ChatSummary> = api.listChats(signedIn()).map { ChatSummary(it.id, it.title, it.updatedAt) }
+    override suspend fun list(): List<ChatSummary> =
+        if (!hasSession()) emptyList()
+        else api.listChats(signedIn()).map { ChatSummary(it.id, it.title, it.updatedAt) }
 
     override suspend fun open(id: String): SavedChat? {
+        if (!hasSession()) return null
         val chat = api.getChat(signedIn(), id) ?: return null
         val messages = chat.messages.map { Message(it.id, it.role, it.content, it.sources?.map { source -> source.toCitation() }) }
         val title = titleFrom(messages.firstOrNull { it.role == Role.User }?.content.orEmpty())
@@ -33,15 +46,24 @@ class AccountLibrary(private val api: HomeoRemedicaApi, private val token: suspe
 
     override suspend fun save(chat: SavedChat) {
         val messages = savedMessages(chat.messages).map { SavedMessage(it.id, it.role, it.content, it.sources?.map { source -> source.toSaved() }) }
-        api.putChat(signedIn(), chat.id, SavedChatBody(chat.title, chat.updatedAt, messages, chat.history, chat.summary))
+        api.putChat(signedIn(createIfMissing = true), chat.id, SavedChatBody(chat.title, chat.updatedAt, messages, chat.history, chat.summary))
     }
 
-    override suspend fun remove(id: String) = api.deleteChat(signedIn(), id)
+    override suspend fun remove(id: String) {
+        if (!hasSession()) return
+        api.deleteChat(signedIn(), id)
+    }
 
     /** Save the ratings of one answer, replacing any sent for it before. */
-    override suspend fun rate(id: String, feedback: Feedback) = api.putFeedback(signedIn(), id, feedback)
+    override suspend fun rate(id: String, feedback: Feedback) =
+        api.putFeedback(signedIn(createIfMissing = true), id, feedback)
 
-    override suspend fun ratings(chatId: String): Map<Long, AnswerRatings> = api.chatRatings(signedIn(), chatId)
+    override suspend fun ratings(chatId: String): Map<Long, AnswerRatings> =
+        if (!hasSession()) emptyMap()
+        else api.chatRatings(signedIn(), chatId)
+
+    /** Move an anonymous guest session's chats and ratings into this signed-in account. */
+    suspend fun merge(fromToken: String) = api.mergeAccount(signedIn(), fromToken)
 
     /** Delete every chat and then the account itself. */
     suspend fun deleteAccount() = api.deleteAccount(signedIn())

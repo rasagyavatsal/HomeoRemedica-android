@@ -84,7 +84,7 @@ fun AccountControls(
     onDeleteAccount: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    if (account == null) {
+    if (account == null || account.anonymous) {
         AccountMenu(
             "Guest",
             avatar = { Icon(Icons.User, contentDescription = null, Modifier.size(20.dp)) },

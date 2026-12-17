@@ -11,6 +11,8 @@ data class Account(
     val name: String?,
     /** Chats sync only once the email address is verified; Google sign-ins always are. */
     val verified: Boolean,
+    /** Whether this is a silent guest session backed by Firebase Anonymous Auth. */
+    val anonymous: Boolean = false,
 )
 
 /** Sign-in through Firebase Authentication. */
@@ -23,6 +25,15 @@ interface AuthClient {
 
     /** A current ID token for the API. */
     suspend fun token(): String
+
+    /** Start a silent anonymous guest session when no user is signed in yet. */
+    suspend fun signInAnonymously()
+
+    /** The previous anonymous session's ID token waiting to be merged into the signed-in account, if any. */
+    fun pendingMergeToken(): String? = null
+
+    /** Forget [token] once its anonymous session has been merged. */
+    fun clearPendingMergeToken(token: String) {}
 
     suspend fun signIn(email: String, password: String)
 
@@ -57,6 +68,7 @@ private val AUTH_MESSAGES = mapOf(
     "ERROR_INVALID_EMAIL" to "Enter a valid email address.",
     "ERROR_MISSING_PASSWORD" to "Enter your password.",
     "ERROR_EMAIL_ALREADY_IN_USE" to "An account with this email already exists. Sign in instead.",
+    "ERROR_CREDENTIAL_ALREADY_IN_USE" to "An account with this email already exists. Sign in instead.",
     "ERROR_WEAK_PASSWORD" to "Choose a password of at least 6 characters.",
     "ERROR_TOO_MANY_REQUESTS" to "Too many attempts. Wait a moment and try again.",
     "ERROR_NETWORK_REQUEST_FAILED" to "The sign-in service could not be reached. Check your connection.",

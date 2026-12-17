@@ -109,3 +109,7 @@ data class AnswerRatings(
 /** `GET /api/chats/:id/feedback`: the user's ratings of the chat's answers, by message id. */
 @Serializable
 data class ChatRatings(val ratings: Map<Long, AnswerRatings>)
+
+/** `POST /api/account/merge`: move an anonymous guest session's chats and ratings into the signed-in account. */
+@Serializable
+data class MergeAccountRequest(val fromToken: String)
