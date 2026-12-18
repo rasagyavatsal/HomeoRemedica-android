@@ -1,13 +1,27 @@
 name: Promote to open testing
-run-name: Promote version code ${{ inputs.version_code }} to open testing
+run-name: Promote version code ${{ inputs.version_code }} from ${{ inputs.from_track }} to ${{ inputs.promote_track }}
 
 on:
   workflow_dispatch:
     inputs:
       version_code:
-        description: Version code already published to internal testing
+        description: Version code already published to the source track
         type: number
         required: true
+      from_track:
+        description: Source Play track
+        type: choice
+        default: internal
+        options:
+          - internal
+          - alpha
+      promote_track:
+        description: Destination Play track
+        type: choice
+        default: beta
+        options:
+          - alpha
+          - beta
 
 permissions:
   contents: read
@@ -28,10 +42,12 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - name: Promote the internal bundle to open testing
+      - name: Promote the release artifact between Play tracks
         env:
           ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           VERSION_CODE: ${{ inputs.version_code }}
+          FROM_TRACK: ${{ inputs.from_track }}
+          PROMOTE_TRACK: ${{ inputs.promote_track }}
         run: |
-          ./gradlew :app:promoteReleaseArtifact --from-track internal --promote-track beta \
+          ./gradlew :app:promoteReleaseArtifact --from-track "$FROM_TRACK" --promote-track "$PROMOTE_TRACK" \
             --version-code "$VERSION_CODE" --release-status completed
