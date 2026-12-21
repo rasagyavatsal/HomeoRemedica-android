@@ -19,9 +19,7 @@ import androidx.compose.ui.semantics.Role as SemanticsRole
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,7 +42,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -52,9 +49,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
-import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -63,8 +57,6 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorPosition
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -92,7 +84,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
@@ -117,13 +108,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rasagyavatsal.homeoremedica.api.AnswerRatings
@@ -323,7 +312,7 @@ private fun ChatTopBar(title: String, onMenu: (() -> Unit)?, onNewChat: (() -> U
         // The rail beside it takes the start edge, and a display cutout there with it.
         TopAppBar(
             title = heading,
-            subtitle = { ModelPicker() },
+            subtitle = { ModelLabel() },
             colors = colors,
             scrollBehavior = scrollBehavior,
             windowInsets = TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top),
@@ -332,7 +321,7 @@ private fun ChatTopBar(title: String, onMenu: (() -> Unit)?, onNewChat: (() -> U
     }
     TopAppBar(
         title = heading,
-        subtitle = { ModelPicker() },
+        subtitle = { ModelLabel() },
         titleHorizontalAlignment = Alignment.CenterHorizontally,
         navigationIcon = { IconButton(onMenu, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Menu, contentDescription = "Open chats") } },
         actions = {
@@ -677,63 +666,17 @@ private fun ModeToggle(
 
 private const val MODEL_NAME = "HomoeoLM-1"
 
-/**
- * Shows the active model under the chat title and opens a single-item Material 3 Expressive menu below it so the
- * selector reflects that only HomoeoLM-1 is currently available.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** Shows the active model under the chat title. */
 @Composable
-private fun ModelPicker(modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val motion = MaterialTheme.motionScheme
-    var open by remember { mutableStateOf(false) }
-    val turn by animateFloatAsState(if (open) 180f else 0f, motion.fastSpatialSpec(), label = "modelChevron")
-    val position = MenuDefaults.rememberDropdownMenuPopupPositionProvider(MenuAnchorPosition.Below, DpOffset(0.dp, 6.dp))
-    Box(modifier) {
-        Row(
-            Modifier
-                .clip(CircleShape)
-                .clickable { open = true }
-                .semantics(mergeDescendants = true) {
-                    role = SemanticsRole.DropdownList
-                    contentDescription = "Model: $MODEL_NAME"
-                }
-                .padding(horizontal = 10.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                MODEL_NAME,
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.onSurfaceVariant,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Icon(
-                Icons.ExpandMore,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(16.dp).rotate(turn),
-            )
-        }
-        DropdownMenuPopup(open, { open = false }, popupPositionProvider = position) {
-            DropdownMenuGroup(
-                MenuDefaults.groupShape(0, 1),
-                containerColor = colors.surfaceBright,
-                shadowElevation = 6.dp,
-                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.45f)),
-            ) {
-                DropdownMenuItem(
-                    onClick = { open = false },
-                    text = { Text(MODEL_NAME, style = MaterialTheme.typography.labelLargeEmphasized) },
-                    shape = MenuDefaults.standaloneItemShape,
-                    trailingContent = { Icon(Icons.Check, contentDescription = null, tint = colors.primary) },
-                    modifier = Modifier.semantics { selected = true },
-                )
-            }
-        }
-    }
+private fun ModelLabel() {
+    Text(
+        MODEL_NAME,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.semantics { contentDescription = "Model: $MODEL_NAME" },
+    )
 }
 
 /**
