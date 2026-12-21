@@ -55,19 +55,6 @@ class FeedbackTest {
         app.chat { rating { isRatedDown() } }
     }
 
-    @Test
-    fun ratesASourcePassage() {
-        val user = signedIn()
-        app.chat {
-            askAndSave(user, "aversion to company")
-            openReferences().rate("Relevant")
-        }
-        eventually { assertEquals(mapOf(1 to Rating.Up), Server.ratings(user, "aversion to company")?.sources) }
-
-        app.restart()
-        app.chat { openReferences().isRated("Relevant") }
-    }
-
     /** Past the notice and signed in to a new, verified account, which can rate answers. */
     private fun signedIn(): TestUser {
         val user = Accounts.createUser()

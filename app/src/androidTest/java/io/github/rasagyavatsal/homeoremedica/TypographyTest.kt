@@ -37,8 +37,6 @@ class TypographyTest {
                             Block.Paragraph(listOf(Inline.Text("See "), Inline.Code("inline"))),
                             Block.CodeBlock("block"),
                         ),
-                        onCitation = {},
-                        citationLabel = { "" },
                     )
                 }
             }

@@ -54,17 +54,7 @@ class ChatRobot(rule: ComposeTestRule) : Robot(rule) {
     /** The empty chat, which welcomes the reader with a greeting for some hour of the day. */
     fun seesWelcome() = waitFor((0..23).flatMap(::greetingsAt).distinct().map { hasText(it) }.reduce { a, b -> a or b })
 
-    /** Open the newest answer's references from the row under it, at the first of them. */
-    fun openReferences(): SourceRobot {
-        press(hasClickLabel("Open references"))
-        return SourceRobot(rule)
-    }
-
-    /** Open source [number] of the newest answer from its `[n]` chip in the answer's text. */
-    fun openCitation(number: Int): SourceRobot {
-        press(hasContentDescription("Source $number:", substring = true) and hasClickLabel(null))
-        return SourceRobot(rule)
-    }
+    fun selectMode(label: String) = tap(hasText(label))
 
     fun rating(block: RatingRobot.() -> Unit) = RatingRobot(rule).apply(block)
 

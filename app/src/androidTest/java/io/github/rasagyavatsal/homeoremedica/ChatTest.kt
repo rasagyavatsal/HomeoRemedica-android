@@ -6,10 +6,8 @@ import io.github.rasagyavatsal.homeoremedica.robots.notice
 import io.github.rasagyavatsal.homeoremedica.robots.start
 import io.github.rasagyavatsal.homeoremedica.support.ANSWER
 import io.github.rasagyavatsal.homeoremedica.support.AppRule
-import io.github.rasagyavatsal.homeoremedica.support.BRYONIA_PASSAGE
 import io.github.rasagyavatsal.homeoremedica.support.CHAT_LIMIT
 import io.github.rasagyavatsal.homeoremedica.support.FAIL_ONCE
-import io.github.rasagyavatsal.homeoremedica.support.NUX_VOMICA_PASSAGE
 import io.github.rasagyavatsal.homeoremedica.support.SLOW
 import org.junit.Rule
 import org.junit.Test
@@ -28,16 +26,14 @@ class ChatTest {
     }
 
     @Test
-    fun streamsAnAnswerAndOpensItsCitedPassages() {
+    fun streamsAnAnswerInFastAndDeepModes() {
         app.start()
         app.chat {
             askAndWait("irritable and chilly")
             seesAnswer(ANSWER)
-            openReferences().apply {
-                showsPassage(NUX_VOMICA_PASSAGE)
-                close()
-            }
-            openCitation(2).showsPassage(BRYONIA_PASSAGE)
+            selectMode("Deep")
+            askAndWait("worse from motion")
+            seesAnswer("(deep review)")
         }
     }
 

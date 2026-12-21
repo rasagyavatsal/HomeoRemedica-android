@@ -273,7 +273,7 @@ fun AnswerFeedback(
             Modifier.semantics { contentDescription = "What went wrong" },
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FeedbackReason.entries.forEachIndexed { index, reason ->
+            FeedbackReason.entries.filter { it != FeedbackReason.IrrelevantSources }.forEachIndexed { index, reason ->
                 ReasonChip(reason.label, reason in reasons, Modifier.rise(reason, 40 * index)) {
                     onNote(if (reason in reasons) reasons - reason else reasons + reason, null) {}
                 }

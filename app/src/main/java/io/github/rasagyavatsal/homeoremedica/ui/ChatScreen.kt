@@ -1,20 +1,24 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TextField
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,8 +38,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -73,7 +75,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -110,9 +111,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.rasagyavatsal.homeoremedica.answer.citedNumbers
-import io.github.rasagyavatsal.homeoremedica.answer.referencedNumbers
 import io.github.rasagyavatsal.homeoremedica.api.AnswerRatings
+import io.github.rasagyavatsal.homeoremedica.api.ChatMode
 import io.github.rasagyavatsal.homeoremedica.api.FeedbackReason
 import io.github.rasagyavatsal.homeoremedica.api.Rating
 import io.github.rasagyavatsal.homeoremedica.api.Role
@@ -128,14 +128,6 @@ import java.text.NumberFormat
 
 private val ColumnWidth = 760.dp
 
-/** The reference open in the sources panel: an answer and one of its sources. */
-private data class OpenSource(val messageId: Long, val number: Int)
-
-private val OpenSourceSaver = listSaver<OpenSource?, Long>(
-    save = { open -> open?.let { listOf(it.messageId, it.number.toLong()) }.orEmpty() },
-    restore = { saved -> OpenSource(saved[0], saved[1].toInt()) },
-)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(viewModel: ChatViewModel, footer: (@Composable () -> Unit)? = null) {
@@ -143,6 +135,7 @@ fun ChatScreen(viewModel: ChatViewModel, footer: (@Composable () -> Unit)? = nul
     ChatScreen(
         state = state,
         onDraftChange = viewModel::updateDraft,
+        onModeChange = viewModel::setMode,
         onSubmit = viewModel::submit,
         onStop = viewModel::stop,
         onRetry = viewModel::retry,
@@ -169,8 +162,9 @@ fun ChatScreen(
     onOpenChat: (String) -> Unit,
     onDeleteChat: (String) -> Unit,
     onDismissNotice: () -> Unit,
+    onModeChange: (ChatMode) -> Unit = {},
     onUndoDelete: () -> Unit = {},
-    /** Rates an answer, or one of its sources by number. */
+    /** Rates an answer, or one of its legacy sources by number. */
     onRate: (messageId: Long, source: Int?, rating: Rating?) -> Unit = { _, _, _ -> },
     onNote: (messageId: Long, reasons: List<FeedbackReason>?, comment: String?, onSaved: (Boolean) -> Unit) -> Unit = { _, _, _, _ -> },
     footer: (@Composable () -> Unit)? = null,
@@ -181,29 +175,6 @@ fun ChatScreen(
         keyboard?.hide()
         if (text.isNotBlank() && !state.busy) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
         onSubmit(text)
-    }
-    var openSource by rememberSaveable(stateSaver = OpenSourceSaver) { mutableStateOf(null) }
-    // Another chat closes the passage open from this one.
-    var sourceChat by rememberSaveable { mutableStateOf(state.id) }
-    if (sourceChat != state.id) {
-        sourceChat = state.id
-        openSource = null
-    }
-    val open = openSource
-    val source = open?.let { state.messages.find { message -> message.id == it.messageId }?.sources?.getOrNull(it.number - 1) }
-    // Tapping the open reference again closes the panel.
-    val showSource = { messageId: Long, number: Int ->
-        val next = OpenSource(messageId, number)
-        openSource = if (openSource == next) null else next
-    }
-    val closeSource = { openSource = null }
-    val sourceRating = open?.let { state.ratings[it.messageId]?.sources?.get(it.number) }
-    // A passage is rated with its answer, so only a finished answer's can be.
-    val sourceAnswer = open?.let { state.messages.find { message -> message.id == it.messageId } }
-    val rateSource = if (open != null && state.canRate && sourceAnswer?.status == null) {
-        { rating: Rating? -> onRate(open.messageId, open.number, rating) }
-    } else {
-        null
     }
     val compact = LocalCompact.current
     // Phones open the chats in a panel over the whole screen; wide screens keep the rail expanded beside the chat.
@@ -229,8 +200,6 @@ fun ChatScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         val wide = maxWidth >= 640.dp
-        val panelWidth = (maxWidth * 0.32f).coerceIn(288.dp, 400.dp)
-        BackHandler(enabled = source != null && !compact, onBack = closeSource)
         val chatRail = @Composable {
             ChatRail(
                 chats = state.chats,
@@ -270,12 +239,13 @@ fun ChatScreen(
                             // Each new chat picks its greeting afresh.
                             key(state.id) { Welcome(composerSpace) }
                         } else {
-                            key(state.id) { Conversation(state, wide, composerSpace, open, showSource, onRetry, onRate, onNote) }
+                            key(state.id) { Conversation(state, wide, composerSpace, onRetry, onRate, onNote) }
                         }
                         ComposerArea(
                             state = state,
                             wide = wide,
                             onDraftChange = onDraftChange,
+                            onModeChange = onModeChange,
                             onSubmit = { submit(state.draft) },
                             onStop = onStop,
                             onHeightChange = { composerHeight = it },
@@ -295,48 +265,6 @@ fun ChatScreen(
             Row(Modifier.fillMaxSize()) {
                 chatRail()
                 chat(Modifier.weight(1f).fillMaxHeight())
-                // Beside the chat on wide screens.
-                if (source != null) {
-                    val sources = sourceAnswer?.sources.orEmpty()
-                    val listed = remember(sourceAnswer?.content, sources.size) {
-                        referencedNumbers(sources.size, citedNumbers(sourceAnswer?.content.orEmpty(), sources.size))
-                    }
-                    key(source.id) {
-                        SourcesPanel(
-                            source,
-                            open.number,
-                            remember(listed, open.number) { sourcePages(listed, open.number, sources.size) },
-                            { number -> openSource = OpenSource(open.messageId, number) },
-                            closeSource,
-                            // The bars' insets pad the card's margin, so the passage inside needs none of its own.
-                            Modifier.width(panelWidth).fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(top = 8.dp, end = 12.dp, bottom = 12.dp),
-                            sourceRating,
-                            rateSource,
-                        )
-                    }
-                }
-            }
-        }
-        // A sheet over the chat on phones, which swipes between the answer's passages.
-        if (source != null && sourceAnswer != null && compact) {
-            val sources = sourceAnswer.sources.orEmpty()
-            val ratings = state.ratings[open.messageId]?.sources
-            key(open.messageId) {
-                SourceSheet(
-                    sources = sources,
-                    numbers = remember(sourceAnswer.content, sources.size) {
-                        referencedNumbers(sources.size, citedNumbers(sourceAnswer.content, sources.size))
-                    },
-                    number = open.number,
-                    onSelect = { number -> openSource = OpenSource(open.messageId, number) },
-                    onClose = closeSource,
-                    rating = { number -> ratings?.get(number) },
-                    onRate = if (state.canRate && sourceAnswer.status == null) {
-                        { number, rating -> onRate(open.messageId, number, rating) }
-                    } else {
-                        null
-                    },
-                )
             }
         }
         // Over the drawer too, so a chat deleted from it can be put back; above the composer, which it would
@@ -420,8 +348,6 @@ private fun Conversation(
     state: ChatState,
     wide: Boolean,
     bottomPadding: Dp,
-    openSource: OpenSource?,
-    onSource: (messageId: Long, number: Int) -> Unit,
     onRetry: () -> Unit,
     onRate: (messageId: Long, source: Int?, rating: Rating?) -> Unit,
     onNote: (messageId: Long, reasons: List<FeedbackReason>?, comment: String?, onSaved: (Boolean) -> Unit) -> Unit,
@@ -454,8 +380,6 @@ private fun Conversation(
                     Reply(
                         question,
                         message,
-                        activeSource = openSource?.takeIf { it.messageId == message.id }?.number,
-                        onSource = { number -> onSource(message.id, number) },
                         onRetry = onRetry.takeIf { index == state.messages.lastIndex },
                         modifier = itemModifier.rise(message.id),
                         ratings = state.ratings[message.id],
@@ -543,8 +467,6 @@ private enum class ReplyPhase { Error, Waiting, Content }
 private fun Reply(
     question: String,
     message: Message,
-    activeSource: Int?,
-    onSource: (Int) -> Unit,
     onRetry: (() -> Unit)?,
     modifier: Modifier,
     ratings: AnswerRatings?,
@@ -571,15 +493,7 @@ private fun Reply(
     ) { shown ->
         when (shown) {
             ReplyPhase.Error -> ReplyError(message.error.orEmpty(), onRetry, Modifier.fillMaxWidth())
-            ReplyPhase.Waiting -> Progress(
-                // The books have nothing on a message that gets no sources; it gets a short reply.
-                when {
-                    message.sources == null -> "Searching the books…"
-                    message.sources.isNotEmpty() -> "Reading the passages…"
-                    else -> "Writing a reply…"
-                },
-                Modifier.fillMaxWidth(),
-            )
+            ReplyPhase.Waiting -> Progress(message.progress ?: "Thinking…", Modifier.fillMaxWidth())
             ReplyPhase.Content -> Column(Modifier.fillMaxWidth()) {
                 val note = @Composable {
                     if (message.status == MessageStatus.Stopped) {
@@ -599,7 +513,7 @@ private fun Reply(
                         } else {
                             null
                         }
-                    Answer(question, message.content, message.sources.orEmpty(), streaming, activeSource, onSource, note = note, actions = actions)
+                    Answer(question, message.content, streaming, note = note, actions = actions)
                 } else {
                     note()
                 }
@@ -638,6 +552,7 @@ private fun ComposerArea(
     state: ChatState,
     wide: Boolean,
     onDraftChange: (String) -> Unit,
+    onModeChange: (ChatMode) -> Unit,
     onSubmit: () -> Unit,
     onStop: () -> Unit,
     onHeightChange: (Int) -> Unit,
@@ -662,9 +577,54 @@ private fun ComposerArea(
                     .padding(top = 16.dp, bottom = if (wide) 16.dp else 12.dp),
             ) {
                 Box(if (state.messages.isEmpty()) Modifier.rise(welcome, TAGLINE_MILLIS) else Modifier) {
-                    Composer(state, onDraftChange, onSubmit, onStop)
+                    Column {
+                        Composer(state, onDraftChange, onSubmit, onStop)
+                        ModeToggle(
+                            selected = state.mode,
+                            enabled = !state.busy,
+                            onSelect = onModeChange,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+/** Switches HomoeoLM-1 between Fast (single-round refinement) and Deep (multi-round verification). */
+@Composable
+private fun ModeToggle(
+    selected: ChatMode,
+    enabled: Boolean,
+    onSelect: (ChatMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val motion = MaterialTheme.motionScheme
+    Row(
+        modifier.semantics { contentDescription = "Answer mode" },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (mode in ChatMode.entries) {
+            val chosen = mode == selected
+            val radius by animateDpAsState(if (chosen) 20.dp else 10.dp, motion.fastSpatialSpec(), label = "modeShape")
+            FilterChip(
+                selected = chosen,
+                onClick = { onSelect(mode) },
+                enabled = enabled,
+                label = { Text(mode.label) },
+                shape = RoundedCornerShape(radius),
+                leadingIcon = {
+                    AnimatedVisibility(
+                        chosen,
+                        enter = expandHorizontally(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
+                        exit = shrinkHorizontally(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
+                    ) {
+                        Icon(Icons.Check, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize))
+                    }
+                },
+            )
         }
     }
 }
