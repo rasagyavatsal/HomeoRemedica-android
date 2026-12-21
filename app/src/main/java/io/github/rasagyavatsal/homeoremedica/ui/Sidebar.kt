@@ -150,7 +150,7 @@ fun ChatRail(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Brand()
+                Brand(Modifier.weight(1f).padding(end = 8.dp))
                 // Phones choose the theme in the account sheet, and close the panel here, as it covers the chat.
                 if (compact) {
                     IconButton(onClose, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Close, contentDescription = "Close chats") }

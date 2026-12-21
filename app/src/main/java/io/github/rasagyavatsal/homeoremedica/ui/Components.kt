@@ -21,6 +21,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextGeometricTransform
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -90,6 +91,8 @@ fun Brand(modifier: Modifier = Modifier, fontSize: TextUnit = 23.sp, pen: () -> 
             fontSize = fontSize,
             letterSpacing = (-0.02).em,
         ),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .semantics { heading() }
             .penStroke(pen),
