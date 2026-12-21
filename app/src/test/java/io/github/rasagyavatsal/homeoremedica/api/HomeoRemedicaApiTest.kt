@@ -152,6 +152,18 @@ class HomeoRemedicaApiTest {
     }
 
     @Test
+    fun postsWarmupAndIgnoresFailures() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"status":"ok","warmed":true}"""))
+        api.warmup()
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/warmup", request.path)
+
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+        api.warmup()
+    }
+
+    @Test
     fun servesEveryBuildForAServerThatDoesNotSay() = runTest {
         server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody("""{"auth":null}"""))
         assertEquals(0L, api.minAndroidVersionCode())

@@ -79,6 +79,19 @@ class HomeoRemedicaApi(
         return client.newCall(request).await { readResponse<ClientConfig>(it).minAndroidVersionCode }
     }
 
+    /** Wake the Memory Model instance before the user submits a question; failures are ignored. */
+    suspend fun warmup() {
+        val request = Request.Builder()
+            .url("$baseUrl/api/warmup")
+            .post("{}".toRequestBody(JSON))
+            .build()
+        try {
+            client.newCall(request).await { response -> response.body.close() }
+        } catch (_: ApiException) {
+            // Best-effort warmup; sending a message retries if the instance is still cold.
+        }
+    }
+
     /** The signed-in user's chats, newest first. */
     suspend fun listChats(token: String): List<RemoteChatSummary> =
         account(token, "api/chats") { readResponse<ChatList>(it).chats }

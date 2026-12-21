@@ -150,7 +150,8 @@ class MainActivity : ComponentActivity() {
             // A verification made from the link in the email shows when the app comes back.
             LifecycleResumeEffect(Unit) {
                 accounts.refresh()
-                onPauseOrDispose {}
+                val warmup = scope.launch { api.warmup() }
+                onPauseOrDispose { warmup.cancel() }
             }
             CompositionLocalProvider(LocalThemeControl provides control, LocalThemeFade provides fade, LocalOpenLegal provides { legal = it }, LocalLaunching provides covered) {
                 HomeoRemedicaTheme(dark) {
