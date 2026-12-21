@@ -2,6 +2,7 @@ package io.github.rasagyavatsal.homeoremedica
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import io.github.rasagyavatsal.homeoremedica.api.ChatMode
 import io.github.rasagyavatsal.homeoremedica.chat.LastChat
 import io.github.rasagyavatsal.homeoremedica.ui.theme.ThemeChoice
 import java.time.Instant
@@ -12,6 +13,12 @@ class Preferences(private val prefs: SharedPreferences) {
         get() = ThemeChoice.entries.find { it.key == prefs.getString(THEME, null) } ?: ThemeChoice.System
         set(value) = prefs.edit {
             if (value == ThemeChoice.System) remove(THEME) else putString(THEME, value.key)
+        }
+
+    var mode: ChatMode
+        get() = ChatMode.entries.find { it.name.equals(prefs.getString(MODE, null), ignoreCase = true) } ?: ChatMode.Fast
+        set(value) = prefs.edit {
+            if (value == ChatMode.Fast) remove(MODE) else putString(MODE, value.name.lowercase())
         }
 
     /** Whether the practitioner notice has been acknowledged on this device. */
@@ -27,6 +34,7 @@ class Preferences(private val prefs: SharedPreferences) {
 
     private companion object {
         const val THEME = "theme"
+        const val MODE = "mode"
         const val OPEN_CHAT = "openChat"
         const val NOTICE = "practitionerNotice"
     }

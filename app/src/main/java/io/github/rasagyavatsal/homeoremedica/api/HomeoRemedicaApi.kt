@@ -49,15 +49,17 @@ class HomeoRemedicaApi(
 ) {
     private val baseUrl = baseUrl.trimEnd('/')
 
-    /** Ask a question, reporting sources and answer text as the server streams them. */
+    /** Ask a question, reporting progress, sources and answer text as the server streams them. */
     suspend fun sendMessage(
         message: String,
         history: List<ChatTurn>,
         summary: String? = null,
+        mode: ChatMode = ChatMode.Fast,
+        onProgress: (String) -> Unit = {},
         onSources: (List<Citation>) -> Unit = {},
         onText: (String) -> Unit = {},
     ): ChatResponse {
-        val body = ApiJson.encodeToString(ChatRequest(message, history, summary)).toRequestBody(JSON)
+        val body = ApiJson.encodeToString(ChatRequest(message, history, summary, mode)).toRequestBody(JSON)
         val request = Request.Builder()
             .url("$baseUrl/api/chat")
             .header("Accept", "text/event-stream")
@@ -67,7 +69,7 @@ class HomeoRemedicaApi(
             // Errors raised before streaming starts, and servers that do not stream, answer with JSON.
             val type = response.header("Content-Type").orEmpty()
             if (!response.isSuccessful || !type.contains("text/event-stream")) readResponse<ChatResponse>(response)
-            else readStream(ServerSentEventReader(response.body.source()), onSources, onText)
+            else readStream(ServerSentEventReader(response.body.source()), onProgress, onSources, onText)
         }
     }
 
@@ -125,15 +127,17 @@ class HomeoRemedicaApi(
         return client.newCall(request).await(read)
     }
 
-    /** Stream order: `sources`, then `text` pieces, then `done` with the full response or `error`. */
+    /** Stream order: `progress`, `sources`, then `text` pieces, then `done` with the full response or `error`. */
     private fun readStream(
         events: ServerSentEventReader,
+        onProgress: (String) -> Unit,
         onSources: (List<Citation>) -> Unit,
         onText: (String) -> Unit,
     ): ChatResponse {
         while (true) {
             val (event, data) = events.next() ?: throw ApiException(INTERRUPTED_ERROR)
             when (event) {
+                "progress" -> onProgress(decode<ProgressPiece>(data).stage)
                 "sources" -> onSources(decode<List<Citation>>(data))
                 "text" -> onText(decode<TextPiece>(data).text)
                 "done" -> return decode<ChatResponse>(data)
@@ -143,6 +147,9 @@ class HomeoRemedicaApi(
     }
 
     @Serializable
+    private data class ProgressPiece(val stage: String)
+
+    @Serializable
     private data class TextPiece(val text: String)
 
     companion object {
@@ -150,8 +157,8 @@ class HomeoRemedicaApi(
 
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
-            // Retrieval and generation can pause between events, and Cloud Run may start cold.
-            .readTimeout(90, TimeUnit.SECONDS)
+            // Deep retrieval and scale-to-zero GPU wakeups can pause between events.
+            .readTimeout(180, TimeUnit.SECONDS)
             .build()
 
         /**

@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.decodeFromJsonElement
 import java.io.File
@@ -29,11 +30,13 @@ data class Message(
     val id: Long,
     val role: Role,
     val content: String,
-    /** Null until the server has sent the passages it found. */
+    /** Legacy field kept for saved chats; HomoeoLM-1 returns an empty list. */
     val sources: List<Citation>? = null,
     /** Null once an answer is complete. */
     val status: MessageStatus? = null,
     val error: String? = null,
+    /** Transient server progress stage shown while waiting for streamed text. */
+    @Transient val progress: String? = null,
 )
 
 /** The messages worth keeping: failed questions and their errors are left out. */

@@ -3,12 +3,18 @@ package io.github.rasagyavatsal.homeoremedica.api
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-// Mirrors the web app's server contracts (src/server/contracts.ts).
+// Mirrors the server contracts (src/contracts.ts).
 
 @Serializable
 enum class Role {
     @SerialName("user") User,
     @SerialName("assistant") Assistant,
+}
+
+@Serializable
+enum class ChatMode(val label: String) {
+    @SerialName("fast") Fast("Fast"),
+    @SerialName("deep") Deep("Deep"),
 }
 
 /** `GET /api/config`: the oldest Android versionCode the server still serves; 0 serves every build. */
@@ -24,7 +30,6 @@ data class Citation(
     val bookId: String,
     val bookTitle: String,
     val author: String? = null,
-    /** Null for chunks about principles rather than a remedy, such as the Organon's. */
     val remedyName: String? = null,
     val sectionTitle: String,
     val passageIndexes: List<Int> = emptyList(),
@@ -37,6 +42,8 @@ data class ChatRequest(
     val history: List<ChatTurn>,
     /** What the server condensed the chat's earlier turns into. */
     val summary: String? = null,
+    /** Retrieval depth for HomoeoLM-1: fast unified refinement or deep multi-round verification. */
+    val mode: ChatMode = ChatMode.Fast,
 )
 
 /** `POST /api/chat`: the answer plus the trimmed history and the summary to send with the next question. */

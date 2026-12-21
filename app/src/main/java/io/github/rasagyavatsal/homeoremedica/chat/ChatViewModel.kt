@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rasagyavatsal.homeoremedica.api.AnswerRatings
 import io.github.rasagyavatsal.homeoremedica.api.ApiException
+import io.github.rasagyavatsal.homeoremedica.api.ChatMode
 import io.github.rasagyavatsal.homeoremedica.api.FeedbackReason
 import io.github.rasagyavatsal.homeoremedica.api.Rating
 import io.github.rasagyavatsal.homeoremedica.api.ChatRequest
@@ -61,6 +62,8 @@ data class ChatState(
     val ratings: Map<Long, AnswerRatings> = emptyMap(),
     /** Whether answers can be rated, which needs a verified account. */
     val canRate: Boolean = false,
+    /** Selected HomoeoLM-1 answer mode. */
+    val mode: ChatMode = ChatMode.Fast,
 ) {
     /** Whether the last answer is still streaming. */
     val busy: Boolean get() = messages.lastOrNull()?.status == MessageStatus.Streaming
@@ -75,8 +78,10 @@ class ChatViewModel(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
+    initialMode: ChatMode = ChatMode.Fast,
+    private val onModeChange: (ChatMode) -> Unit = {},
 ) : ViewModel(), Workspace {
-    private val _state = MutableStateFlow(ChatState(newId()))
+    private val _state = MutableStateFlow(ChatState(newId(), mode = initialMode))
     val state: StateFlow<ChatState> = _state.asStateFlow()
     /** The request streaming the last answer; read from the network thread too. */
     @Volatile
@@ -120,7 +125,7 @@ class ChatViewModel(
             ratingQueues.clear()
             loadedRatings.clear()
             deleted = null
-            _state.update { ChatState(newId(), draft = it.draft, notice = it.notice.takeUnless { _ -> it.restorable }, deletions = it.deletions) }
+            _state.update { ChatState(newId(), draft = it.draft, notice = it.notice.takeUnless { _ -> it.restorable }, deletions = it.deletions, mode = it.mode) }
         }
         this.library = library
         _state.update { it.copy(chats = null, canRate = library is RatingClient) }
@@ -230,6 +235,12 @@ class ChatViewModel(
 
     fun updateDraft(draft: String) = _state.update { it.copy(draft = draft.take(MAX_QUESTION_CHARS)) }
 
+    fun setMode(mode: ChatMode) {
+        if (_state.value.mode == mode) return
+        _state.update { it.copy(mode = mode) }
+        onModeChange(mode)
+    }
+
     fun submit(text: String = _state.value.draft) {
         val question = text.trim()
         val start = _state.value
@@ -247,7 +258,7 @@ class ChatViewModel(
         }
         lastChat.set(start.id)
 
-        val asked = ChatRequest(question, start.history, start.summary)
+        val asked = ChatRequest(question, start.history, start.summary, start.mode)
         launchRequest { current -> answer(asked, current) }
     }
 
@@ -278,6 +289,8 @@ class ChatViewModel(
                 question.message,
                 question.history,
                 question.summary,
+                question.mode,
+                onProgress = { stage -> if (current()) updateAnswer { it.copy(progress = stage) } },
                 onSources = { sources -> if (current()) updateAnswer { it.copy(sources = sources) } },
                 onText = { piece -> if (current()) updateAnswer { it.copy(content = it.content + piece) } },
             )
@@ -309,7 +322,7 @@ class ChatViewModel(
         stop()
         lastChat.set(null)
         _state.update {
-            ChatState(newId(), draft = it.draft, chats = it.chats, notice = it.notice, restorable = it.restorable, deletions = it.deletions, canRate = it.canRate)
+            ChatState(newId(), draft = it.draft, chats = it.chats, notice = it.notice, restorable = it.restorable, deletions = it.deletions, canRate = it.canRate, mode = it.mode)
         }
     }
 
@@ -409,6 +422,7 @@ class ChatViewModel(
                 restorable = it.restorable,
                 deletions = it.deletions,
                 canRate = it.canRate,
+                mode = it.mode,
             )
         }
         publishRatings()

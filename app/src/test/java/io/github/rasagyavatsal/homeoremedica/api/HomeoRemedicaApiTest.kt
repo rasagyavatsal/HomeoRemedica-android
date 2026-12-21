@@ -33,13 +33,29 @@ class HomeoRemedicaApiTest {
         .setBody(events.joinToString("") { (event, data) -> "event: $event\ndata: $data\n\n" })
 
     @Test
-    fun streamsSourcesThenTextThenTheFullResponse() = runTest {
-        server.enqueue(stream("sources" to "[$citation]", "text" to """{"text":"Mild "}""", "text" to """{"text":"[1]."}""", "done" to done))
+    fun streamsProgressSourcesThenTextThenTheFullResponse() = runTest {
+        server.enqueue(
+            stream(
+                "progress" to """{"stage":"Grounding query…"}""",
+                "sources" to "[$citation]",
+                "text" to """{"text":"Mild "}""",
+                "text" to """{"text":"[1]."}""",
+                "done" to done,
+            ),
+        )
+        val progress = mutableListOf<String>()
         val sources = mutableListOf<List<Citation>>()
         val text = StringBuilder()
 
-        val response = api.sendMessage("Pulsatilla?", emptyList(), onSources = { sources += it }, onText = { text.append(it) })
+        val response = api.sendMessage(
+            "Pulsatilla?",
+            emptyList(),
+            onProgress = { progress += it },
+            onSources = { sources += it },
+            onText = { text.append(it) },
+        )
 
+        assertEquals(listOf("Grounding query…"), progress)
         assertEquals("Pulsatilla", sources.single().single().remedyName)
         assertEquals("Mild [1].", text.toString())
         assertEquals("Mild [1].", response.answer)
@@ -48,6 +64,13 @@ class HomeoRemedicaApiTest {
         assertEquals("/api/chat", request.path)
         assertEquals("text/event-stream", request.getHeader("Accept"))
         assertEquals("""{"message":"Pulsatilla?","history":[]}""", request.body.readUtf8())
+    }
+
+    @Test
+    fun sendsDeepModeWhenRequested() = runTest {
+        server.enqueue(stream("done" to done))
+        api.sendMessage("Pulsatilla?", emptyList(), mode = ChatMode.Deep)
+        assertEquals("""{"message":"Pulsatilla?","history":[],"mode":"deep"}""", server.takeRequest().body.readUtf8())
     }
 
     @Test

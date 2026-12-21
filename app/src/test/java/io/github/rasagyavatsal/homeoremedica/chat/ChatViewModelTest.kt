@@ -2,6 +2,7 @@ package io.github.rasagyavatsal.homeoremedica.chat
 
 import androidx.lifecycle.viewModelScope
 import io.github.rasagyavatsal.homeoremedica.api.ApiJson
+import io.github.rasagyavatsal.homeoremedica.api.ChatMode
 import io.github.rasagyavatsal.homeoremedica.api.ChatRequest
 import io.github.rasagyavatsal.homeoremedica.api.ChatTurn
 import io.github.rasagyavatsal.homeoremedica.api.HomeoRemedicaApi
@@ -176,6 +177,43 @@ class ChatViewModelTest {
         assertEquals(MessageStatus.Stopped, state.messages.last().status)
         assertEquals("Mild", state.messages.last().content)
         assertEquals(listOf("Pulsatilla?", "Mild"), library.awaitSaved { it.isNotEmpty() }.single().messages.map { it.content })
+    }
+
+    @Test
+    fun sendsTheSelectedModeAndKeepsItAcrossNewChats() = runTest {
+        val persisted = mutableListOf<ChatMode>()
+        val vm = ChatViewModel(
+            HomeoRemedicaApi(server.url("/").toString()),
+            library,
+            lastChat,
+            UnconfinedTestDispatcher(),
+            clock = { now++ },
+            newId = { "chat-${ids++}" },
+            onModeChange = { persisted += it },
+        ).also { viewModels += it }
+
+        vm.setMode(ChatMode.Deep)
+        assertEquals(listOf(ChatMode.Deep), persisted)
+        vm.newChat()
+        assertEquals(ChatMode.Deep, vm.state.value.mode)
+
+        answer("Detailed.", emptyList())
+        vm.submit("Case history")
+        vm.settled()
+        assertEquals(ChatMode.Deep, chatRequests.last().mode)
+    }
+
+    @Test
+    fun showsServerProgressWhileWaitingForText() = runTest {
+        val vm = viewModel()
+        val first = "event: progress\ndata: {\"stage\":\"Grounding query…\"}\n\n"
+        chatResponses += MockResponse().setHeader("Content-Type", "text/event-stream")
+            .setBody(first + "event: text\ndata: {\"text\":\"Done.\"}\n\n")
+            .throttleBody(first.toByteArray(Charsets.UTF_8).size.toLong(), 60, TimeUnit.SECONDS)
+
+        vm.submit("Arsenicum?")
+        vm.state.first { it.messages.last().progress == "Grounding query…" }
+        vm.stop()
     }
 
     @Test

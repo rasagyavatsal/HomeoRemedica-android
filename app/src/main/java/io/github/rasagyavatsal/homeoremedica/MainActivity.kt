@@ -63,7 +63,17 @@ class MainActivity : ComponentActivity() {
 
     // The account view model tells it where chats are saved once it knows who is signed in.
     private val viewModel: ChatViewModel by viewModels {
-        viewModelFactory { initializer { ChatViewModel(api, null, preferences.lastChat) } }
+        viewModelFactory {
+            initializer {
+                ChatViewModel(
+                    api,
+                    null,
+                    preferences.lastChat,
+                    initialMode = preferences.mode,
+                    onModeChange = { preferences.mode = it },
+                )
+            }
+        }
     }
 
     private val accounts: AccountViewModel by viewModels {
