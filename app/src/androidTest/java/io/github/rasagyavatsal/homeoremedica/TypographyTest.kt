@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import io.github.rasagyavatsal.homeoremedica.answer.Block
 import io.github.rasagyavatsal.homeoremedica.answer.Inline
+import io.github.rasagyavatsal.homeoremedica.answer.TableAlign
+import io.github.rasagyavatsal.homeoremedica.answer.TableCell
 import io.github.rasagyavatsal.homeoremedica.ui.Brand
 import io.github.rasagyavatsal.homeoremedica.ui.FormField
 import io.github.rasagyavatsal.homeoremedica.ui.MarkdownText
@@ -36,12 +38,28 @@ class TypographyTest {
                             Block.Heading(1, listOf(Inline.Text("Heading"))),
                             Block.Paragraph(listOf(Inline.Text("See "), Inline.Code("inline"))),
                             Block.CodeBlock("block"),
+                            Block.Table(
+                                headers = listOf(
+                                    TableCell(listOf(Inline.Text("Remedy"))),
+                                    TableCell(listOf(Inline.Text("Notes")), TableAlign.Start),
+                                ),
+                                rows = listOf(
+                                    listOf(
+                                        TableCell(listOf(Inline.Strong(listOf(Inline.Text("Bryonia"))))),
+                                        TableCell(listOf(Inline.Text("A much longer cell description that wraps onto multiple lines inside the table"))),
+                                    ),
+                                    listOf(
+                                        TableCell(listOf(Inline.Text("Pulsatilla"))),
+                                        TableCell(listOf(Inline.Text("Short"))),
+                                    ),
+                                ),
+                            ),
                         ),
                     )
                 }
             }
         }
-        for (text in listOf("HomeoRemedica", "Email", "example", "Continue", "Heading", "See inline", "block")) {
+        for (text in listOf("HomeoRemedica", "Email", "example", "Continue", "Heading", "See inline", "block", "Bryonia", "Short")) {
             val results = mutableListOf<TextLayoutResult>()
             compose.onNodeWithText(text, useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }

@@ -1,7 +1,6 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -134,6 +133,8 @@ private fun BlockView(
     }
 }
 
+private class TableLayoutMetrics(var rowHeights: IntArray = IntArray(0))
+
 @Composable
 private fun TableView(table: Block.Table, colors: ColorScheme) {
     val allRows = remember(table) {
@@ -150,6 +151,7 @@ private fun TableView(table: Block.Table, colors: ColorScheme) {
     val dividerColor = colors.outlineVariant.copy(alpha = 0.5f)
     val headerBg = colors.surfaceContainerHigh
     val rowBg = colors.surfaceContainerLow
+    val metrics = remember(table) { TableLayoutMetrics() }
 
     Surface(
         Modifier.fillMaxWidth(),
@@ -159,6 +161,31 @@ private fun TableView(table: Block.Table, colors: ColorScheme) {
     ) {
         Box(Modifier.horizontalScroll(rememberScrollState())) {
             Layout(
+                modifier = Modifier.drawBehind {
+                    val heights = metrics.rowHeights
+                    if (heights.isEmpty()) return@drawBehind
+                    val strokePx = 1.dp.toPx()
+                    var y = 0f
+                    heights.forEachIndexed { rowIndex, h ->
+                        val height = h.toFloat()
+                        if (hasHeader && rowIndex == 0) {
+                            drawRect(
+                                color = headerBg,
+                                topLeft = androidx.compose.ui.geometry.Offset.Zero,
+                                size = androidx.compose.ui.geometry.Size(size.width, height),
+                            )
+                        }
+                        if (rowIndex > 0) {
+                            drawLine(
+                                color = dividerColor,
+                                start = androidx.compose.ui.geometry.Offset(0f, y),
+                                end = androidx.compose.ui.geometry.Offset(size.width, y),
+                                strokeWidth = strokePx,
+                            )
+                        }
+                        y += height
+                    }
+                },
                 content = {
                     allRows.forEachIndexed { rowIndex, row ->
                         val isHeader = hasHeader && rowIndex == 0
@@ -169,21 +196,7 @@ private fun TableView(table: Block.Table, colors: ColorScheme) {
                                 TableAlign.End -> TextAlign.End
                                 TableAlign.Start -> TextAlign.Start
                             }
-                            Box(
-                                Modifier
-                                    .then(if (isHeader) Modifier.background(headerBg) else Modifier)
-                                    .drawBehind {
-                                        if (rowIndex > 0) {
-                                            drawLine(
-                                                color = dividerColor,
-                                                start = androidx.compose.ui.geometry.Offset.Zero,
-                                                end = androidx.compose.ui.geometry.Offset(size.width, 0f),
-                                                strokeWidth = 1.dp.toPx(),
-                                            )
-                                        }
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                            ) {
+                            Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                                 InlineText(cell.inlines, (if (isHeader) headerStyle else cellStyle).copy(textAlign = textAlign), colors)
                             }
                         }
@@ -210,16 +223,7 @@ private fun TableView(table: Block.Table, colors: ColorScheme) {
                     if (p.height > rowHeights[row]) rowHeights[row] = p.height
                     p
                 }
-                // Re-measure shorter cells to exact row height so header backgrounds and dividers stretch seamlessly.
-                for (row in 0 until rowCount) {
-                    val h = rowHeights[row]
-                    for (col in 0 until colCount) {
-                        val idx = row * colCount + col
-                        if (placeables[idx].height != h) {
-                            placeables[idx] = measurables[idx].measure(Constraints.fixed(colWidths[col], h))
-                        }
-                    }
-                }
+                metrics.rowHeights = rowHeights
                 val totalWidth = colWidths.sum()
                 val totalHeight = rowHeights.sum()
                 layout(totalWidth, totalHeight) {
