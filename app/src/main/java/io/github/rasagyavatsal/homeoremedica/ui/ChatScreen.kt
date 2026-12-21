@@ -12,7 +12,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
@@ -48,7 +47,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -594,9 +592,8 @@ private fun ComposerArea(
 }
 
 /**
- * Switches HomoeoLM-1 between Fast and Deep as a Material 3 Expressive connected button group: the pressed button
- * widens against its neighbour, corners morph on press and selection, and the active option turns fully round with a
- * checkmark.
+ * Switches HomoeoLM-1 between Fast and Deep as a Material 3 Expressive connected button group: corners morph on press
+ * and selection, and the active option turns fully round with a checkmark.
  */
 @Composable
 private fun ModeToggle(
@@ -609,16 +606,7 @@ private fun ModeToggle(
     val motion = MaterialTheme.motionScheme
     val haptics = LocalHapticFeedback.current
     val last = ChatMode.entries.lastIndex
-    ButtonGroup(
-        overflowIndicator = { menu ->
-            IconButton(
-                { menu.show() },
-                shapes = IconButtonDefaults.shapes(),
-                modifier = Modifier.size(IconButtonDefaults.smallContainerSize()),
-            ) {
-                Icon(Icons.MoreVert, contentDescription = "More answer modes")
-            }
-        },
+    Row(
         modifier = modifier
             .selectableGroup()
             .semantics { contentDescription = "Answer mode" },
@@ -627,66 +615,51 @@ private fun ModeToggle(
     ) {
         ChatMode.entries.forEachIndexed { index, mode ->
             val chosen = mode == selected
-            customItem(
-                buttonGroupContent = {
-                    val interactions = remember { MutableInteractionSource() }
-                    ToggleButton(
-                        checked = chosen,
-                        onCheckedChange = {
-                            if (!chosen) {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                onSelect(mode)
-                            }
-                        },
-                        enabled = enabled,
-                        buttonSize = ToggleButtonSize.Small,
-                        shapes = when (index) {
-                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            last -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        },
-                        colors = ToggleButtonDefaults.colors(
-                            containerColor = colors.surface,
-                            contentColor = colors.onSurfaceVariant,
-                            checkedContainerColor = colors.primaryContainer,
-                            checkedContentColor = colors.onPrimaryContainer,
-                        ),
-                        interactionSource = interactions,
-                        modifier = Modifier
-                            .animateWidth(interactions)
-                            .semantics { role = SemanticsRole.RadioButton },
-                    ) {
-                        AnimatedVisibility(
-                            chosen,
-                            enter = expandHorizontally(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
-                            exit = shrinkHorizontally(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
-                        ) {
-                            Icon(
-                                Icons.Check,
-                                contentDescription = null,
-                                Modifier
-                                    .padding(end = ToggleButtonDefaults.IconSpacing)
-                                    .size(ToggleButtonDefaults.IconSize),
-                            )
-                        }
-                        Text(
-                            mode.label,
-                            style = if (chosen) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+            ToggleButton(
+                checked = chosen,
+                onCheckedChange = {
+                    if (!chosen) {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onSelect(mode)
                     }
                 },
-                menuContent = { menu ->
-                    GroupMenuItem(mode.label, menu) {
-                        if (!chosen) {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            onSelect(mode)
-                        }
-                    }
+                enabled = enabled,
+                buttonSize = ToggleButtonSize.Small,
+                shapes = when (index) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    last -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
-            )
+                colors = ToggleButtonDefaults.colors(
+                    containerColor = colors.surface,
+                    contentColor = colors.onSurfaceVariant,
+                    checkedContainerColor = colors.primaryContainer,
+                    checkedContentColor = colors.onPrimaryContainer,
+                ),
+                modifier = Modifier.semantics { role = SemanticsRole.RadioButton },
+            ) {
+                // Use the non-bouncy effects spring for width so the gap between Fast and Deep stays steady while toggling.
+                AnimatedVisibility(
+                    chosen,
+                    enter = expandHorizontally(motion.fastEffectsSpec()) + fadeIn(motion.fastEffectsSpec()),
+                    exit = shrinkHorizontally(motion.fastEffectsSpec()) + fadeOut(motion.fastEffectsSpec()),
+                ) {
+                    Icon(
+                        Icons.Check,
+                        contentDescription = null,
+                        Modifier
+                            .padding(end = ToggleButtonDefaults.IconSpacing)
+                            .size(ToggleButtonDefaults.IconSize),
+                    )
+                }
+                Text(
+                    mode.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
