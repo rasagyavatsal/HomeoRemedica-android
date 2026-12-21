@@ -200,6 +200,7 @@ fun ChatScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         val wide = maxWidth >= 640.dp
+        val short = maxHeight < 520.dp
         val chatRail = @Composable {
             ChatRail(
                 chats = state.chats,
@@ -244,6 +245,7 @@ fun ChatScreen(
                         ComposerArea(
                             state = state,
                             wide = wide,
+                            short = short,
                             onDraftChange = onDraftChange,
                             onModeChange = onModeChange,
                             onSubmit = { submit(state.draft) },
@@ -551,6 +553,7 @@ private fun Progress(label: String, modifier: Modifier) {
 private fun ComposerArea(
     state: ChatState,
     wide: Boolean,
+    short: Boolean,
     onDraftChange: (String) -> Unit,
     onModeChange: (ChatMode) -> Unit,
     onSubmit: () -> Unit,
@@ -574,16 +577,16 @@ private fun ComposerArea(
                 Modifier
                     .onSizeChanged { onHeightChange(it.height) }
                     .navigationBarsPadding()
-                    .padding(top = 16.dp, bottom = if (wide) 16.dp else 12.dp),
+                    .padding(top = if (short) 6.dp else 16.dp, bottom = if (short) 6.dp else if (wide) 16.dp else 12.dp),
             ) {
                 Box(if (state.messages.isEmpty()) Modifier.rise(welcome, TAGLINE_MILLIS) else Modifier) {
                     Column {
-                        Composer(state, onDraftChange, onSubmit, onStop)
+                        Composer(state, short, onDraftChange, onSubmit, onStop)
                         ModeToggle(
                             selected = state.mode,
                             enabled = !state.busy,
                             onSelect = onModeChange,
-                            modifier = Modifier.padding(top = 8.dp),
+                            modifier = Modifier.padding(top = if (short) 4.dp else 8.dp),
                         )
                     }
                 }
@@ -634,7 +637,7 @@ private fun ModeToggle(
  * or a tonal one to stop, whose shapes morph as they are pressed.
  */
 @Composable
-private fun Composer(state: ChatState, onDraftChange: (String) -> Unit, onSubmit: () -> Unit, onStop: () -> Unit) {
+private fun Composer(state: ChatState, short: Boolean, onDraftChange: (String) -> Unit, onSubmit: () -> Unit, onStop: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val compact = LocalCompact.current
     val canSend = !state.busy && state.draft.isNotBlank()
@@ -644,7 +647,7 @@ private fun Composer(state: ChatState, onDraftChange: (String) -> Unit, onSubmit
         onValueChange = onDraftChange,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(max = 240.dp)
+            .heightIn(max = if (short) 112.dp else 240.dp)
             .onPreviewKeyEvent { event ->
                 // Enter sends; Shift+Enter adds a line.
                 val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
@@ -692,7 +695,7 @@ private fun Composer(state: ChatState, onDraftChange: (String) -> Unit, onSubmit
         } else {
             null
         },
-        maxLines = 6,
+        maxLines = if (short) 3 else 6,
         shape = MaterialTheme.shapes.extraLarge,
         colors = TextFieldDefaults.colors(
             focusedContainerColor = container,

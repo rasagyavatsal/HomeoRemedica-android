@@ -25,6 +25,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import okhttp3.mockwebserver.Dispatcher
@@ -130,18 +131,59 @@ class AccountViewModelTest {
         local.save(chat("a"))
         val vm = viewModel(auth)
         assertEquals(listOf(VERIFY_NOTICE), workspace.notices)
-        assertEquals(listOf(Use(local, fresh = false)), workspace.uses)
+        val unverifiedLibrary = workspace.uses.single().library!!
+        assertFalse(workspace.uses.single().fresh)
+        assertEquals(listOf("a"), unverifiedLibrary.list().map { it.id })
+        // Writes while unverified go to the device, not the server.
+        unverifiedLibrary.save(chat("b"))
+        assertTrue(requests.none { it.method == "PUT" })
+        assertEquals(listOf("a", "b"), local.list().map { it.id }.sorted())
 
         auth.verifiedOnRefresh = true
         vm.refresh()
         assertTrue(vm.state.value.account!!.verified)
         // Verifying moves the chats into the account, in a fresh workspace.
         val account = workspace.awaitAccount()
-        assertEquals(listOf(Use(local, false), Use(null, true), Use(account, false)), workspace.uses)
+        assertEquals(listOf(Use(unverifiedLibrary, false), Use(null, true), Use(account, false)), workspace.uses)
         assertTrue(local.list().isEmpty())
         // Verified accounts are not checked again.
         vm.refresh()
         assertEquals(listOf("refresh"), auth.calls)
+    }
+
+    @Test
+    fun keepsGuestChatsVisibleAfterUnverifiedEmailSignUp() = runBlocking {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                requests += request
+                return when {
+                    request.method == "GET" && request.path == "/api/chats" ->
+                        MockResponse().setBody("""{"chats":[{"id":"guest-1","title":"Guest case","updatedAt":10}]}""")
+                    request.method == "GET" && request.path == "/api/chats/guest-1" ->
+                        MockResponse().setBody(
+                            """{"messages":[{"id":0,"role":"user","content":"Bryonia?"},{"id":1,"role":"assistant","content":"Worse motion.","status":"stopped"}],"history":[],"updatedAt":10}""",
+                        )
+                    request.method == "PUT" -> MockResponse().setBody("""{"id":"local-1","title":"New","updatedAt":20}""")
+                    else -> MockResponse().setResponseCode(204)
+                }
+            }
+        }
+        val auth = FakeAuth(anonymous)
+        viewModel(auth)
+        workspace.awaitAccount()
+
+        // Linking an email keeps the same uid but moves to Session.Unverified.
+        auth.account.value = Account(anonymous.uid, "new@b.co", null, verified = false, anonymous = false)
+        val library = workspace.uses.last().library!!
+        assertFalse(workspace.uses.last().fresh)
+        assertEquals(listOf("guest-1"), library.list().map { it.id })
+        val opened = library.open("guest-1")!!
+        assertEquals(MessageStatus.Stopped, opened.messages.last().status)
+
+        // New chats save locally instead of hitting 403 on the server.
+        library.save(chat("local-1"))
+        assertEquals(listOf("local-1"), local.list().map { it.id })
+        assertTrue(requests.none { it.method == "PUT" })
     }
 
     @Test
@@ -158,10 +200,11 @@ class AccountViewModelTest {
         val body = Json.parseToJsonElement(put.body.readUtf8()).jsonObject
         assertEquals(setOf("title", "updatedAt", "messages", "history"), body.keys)
         val messages = body["messages"]!!.jsonArray.map { it.jsonObject }
-        // Questions have no sources, answers keep theirs with every field, and no message keeps its status.
+        // Questions have no sources, answers keep theirs with every field, and only stopped messages send status.
         assertEquals(setOf("id", "role", "content"), messages[0].keys)
         assertEquals(JsonNull, messages[1]["sources"]!!.jsonArray[0].jsonObject["author"])
-        assertTrue(messages.none { "status" in it })
+        assertTrue(messages.take(3).none { "status" in it })
+        assertEquals(JsonPrimitive("stopped"), messages[3]["status"])
         assertTrue(local.list().isEmpty())
     }
 

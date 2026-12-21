@@ -24,12 +24,19 @@ data class SavedCitation(
 fun Citation.toSaved() = SavedCitation(id, bookId, bookTitle, author, remedyName, sectionTitle, passageIndexes, text)
 
 @Serializable
+enum class SavedMessageStatus {
+    @SerialName("stopped") Stopped,
+}
+
+@Serializable
 data class SavedMessage(
     val id: Long,
     val role: Role,
     val content: String,
     /** Left out, not null, for a question or an answer without sources. */
     val sources: List<SavedCitation>? = null,
+    /** Left out, not null, for a finished answer; set when generation stopped early. */
+    val status: SavedMessageStatus? = null,
 )
 
 /** `PUT /api/chats/:id`: the whole chat, as the app shows it. */

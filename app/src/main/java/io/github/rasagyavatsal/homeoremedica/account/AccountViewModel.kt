@@ -6,6 +6,7 @@ import io.github.rasagyavatsal.homeoremedica.api.ApiException
 import io.github.rasagyavatsal.homeoremedica.chat.AccountLibrary
 import io.github.rasagyavatsal.homeoremedica.chat.ChatLibrary
 import io.github.rasagyavatsal.homeoremedica.chat.LastChat
+import io.github.rasagyavatsal.homeoremedica.chat.UnverifiedLibrary
 import io.github.rasagyavatsal.homeoremedica.chat.Workspace
 import io.github.rasagyavatsal.homeoremedica.chat.moveIntoAccount
 import java.io.IOException
@@ -97,7 +98,7 @@ class AccountViewModel(
                         }
                         is Session.Unverified -> {
                             val fresh = from != null && from !is Session.Anonymous && from !is Session.Guest
-                            workspace.useLibrary(local, fresh)
+                            workspace.useLibrary(UnverifiedLibrary(local, remote(auth)), fresh)
                         }
                         is Session.Verified -> {
                             val pendingMerge = auth.pendingMergeToken()

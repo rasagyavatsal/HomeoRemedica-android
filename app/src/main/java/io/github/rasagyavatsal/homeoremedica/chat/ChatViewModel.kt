@@ -12,6 +12,7 @@ import io.github.rasagyavatsal.homeoremedica.api.ChatRequest
 import io.github.rasagyavatsal.homeoremedica.api.ChatResponse
 import io.github.rasagyavatsal.homeoremedica.api.ChatTurn
 import io.github.rasagyavatsal.homeoremedica.api.GENERIC_ERROR
+import io.github.rasagyavatsal.homeoremedica.api.INTERRUPTED_ERROR
 import io.github.rasagyavatsal.homeoremedica.api.HomeoRemedicaApi
 import io.github.rasagyavatsal.homeoremedica.api.Role
 import kotlinx.coroutines.CoroutineDispatcher
@@ -80,6 +81,7 @@ class ChatViewModel(
     private val newId: () -> String = { UUID.randomUUID().toString() },
     initialMode: ChatMode = ChatMode.Fast,
     private val onModeChange: (ChatMode) -> Unit = {},
+    private val pendingStore: PendingAnswerStore = NoOpPendingAnswerStore,
 ) : ViewModel(), Workspace {
     private val _state = MutableStateFlow(ChatState(newId(), mode = initialMode))
     val state: StateFlow<ChatState> = _state.asStateFlow()
@@ -88,6 +90,12 @@ class ChatViewModel(
     private var request: Job? = null
     /** Keeps reads and writes of the library in the order they were made. */
     private val storage = Mutex()
+    /** Keeps local pending-question writes instant and ordered without blocking on network saves. */
+    private val pendingStorage = Mutex()
+    @Volatile
+    private var pendingGeneration = 0L
+    @Volatile
+    private var lastPendingJob: Job? = null
     private var library: ChatLibrary? = library
     /** Chats answered before there is a library to save to, saved once there is one. */
     private val unsaved = LinkedHashMap<String, SavedChat>()
@@ -125,6 +133,7 @@ class ChatViewModel(
             ratingQueues.clear()
             loadedRatings.clear()
             deleted = null
+            clearPending(null)
             _state.update { ChatState(newId(), draft = it.draft, notice = it.notice.takeUnless { _ -> it.restorable }, deletions = it.deletions, mode = it.mode) }
         }
         this.library = library
@@ -228,8 +237,12 @@ class ChatViewModel(
             if (this.library !== library) return@withLibrary
             _state.update { it.copy(chats = chats) }
             val saved = reopen?.let { id -> attempt { stored { library.open(id) } } }
+            val pending = pendingStorage.withLock { attempt { stored { pendingStore.get() } } }
+            val interrupted = pending?.takeIf { it.id == reopen && (saved == null || it.messages.size > saved.messages.size) }?.asInterrupted()
+            val toShow = interrupted ?: saved
+            if (pending != null && saved != null && interrupted == null && pending.id == saved.id) clearPending(saved.id)
             // A chat asked meanwhile stays.
-            if (saved != null && this.library === library && _state.value.messages.isEmpty()) show(saved)
+            if (toShow != null && this.library === library && _state.value.messages.isEmpty()) show(toShow)
         }
     }
 
@@ -257,6 +270,7 @@ class ChatViewModel(
             )
         }
         lastChat.set(start.id)
+        persistPending(_state.value)
 
         val asked = ChatRequest(question, start.history, start.summary, start.mode)
         launchRequest { current -> answer(asked, current) }
@@ -296,6 +310,7 @@ class ChatViewModel(
             )
             if (!current()) return
             request = null
+            clearPendingNow(_state.value.id)
             updateAnswer(response, settled = true) {
                 Message(it.id, Role.Assistant, response.answer, response.sources)
             }
@@ -304,6 +319,7 @@ class ChatViewModel(
             if (!current()) return
             request = null
             updateAnswer { it.copy(status = MessageStatus.Error, error = failure.message ?: GENERIC_ERROR) }
+            persistPendingNow(_state.value)
         }
     }
 
@@ -314,12 +330,15 @@ class ChatViewModel(
         request = null
         job.cancel()
         updateAnswer(settled = true) { Message(it.id, Role.Assistant, it.content, it.sources, MessageStatus.Stopped) }
+        clearPending(_state.value.id)
         save()
     }
 
     /** Start a new chat, stopping any answer in progress. */
     fun newChat() {
+        val previousId = _state.value.id
         stop()
+        clearPending(previousId)
         lastChat.set(null)
         _state.update {
             ChatState(newId(), draft = it.draft, chats = it.chats, notice = it.notice, restorable = it.restorable, deletions = it.deletions, canRate = it.canRate, mode = it.mode)
@@ -344,6 +363,7 @@ class ChatViewModel(
                 return@withLibrary
             }
             stop()
+            clearPending(_state.value.id)
             show(saved)
         }
     }
@@ -376,7 +396,11 @@ class ChatViewModel(
                 deletions = if (chat != null) state.deletions + 1 else state.deletions,
             )
         }
-        if (open) newChat()
+        if (open) {
+            newChat()
+        } else {
+            clearPending(id)
+        }
     }
 
     /** Put back the chat deleted last, reopening it if it was open and nothing has been asked since. */
@@ -455,6 +479,50 @@ class ChatViewModel(
         }
     }
 
+    private fun persistPending(state: ChatState) {
+        if (state.messages.isEmpty()) return
+        val generation = ++pendingGeneration
+        val snapshot = pendingSnapshot(state)
+        lastPendingJob = viewModelScope.launch { savePending(generation, snapshot) }
+    }
+
+    private suspend fun persistPendingNow(state: ChatState) {
+        if (state.messages.isEmpty()) return
+        savePending(++pendingGeneration, pendingSnapshot(state))
+    }
+
+    private fun pendingSnapshot(state: ChatState) = SavedChat(
+        state.id,
+        state.title,
+        if (state.updatedAt > 0L) state.updatedAt else clock(),
+        state.messages,
+        state.history,
+        state.summary,
+    )
+
+    private suspend fun savePending(generation: Long, snapshot: SavedChat) {
+        pendingStorage.withLock {
+            if (generation != pendingGeneration) return@withLock
+            attempt { stored { pendingStore.save(snapshot) } }
+        }
+    }
+
+    private fun clearPending(id: String?) {
+        val generation = ++pendingGeneration
+        lastPendingJob = viewModelScope.launch { removePending(generation, id) }
+    }
+
+    private suspend fun clearPendingNow(id: String?) {
+        removePending(++pendingGeneration, id)
+    }
+
+    private suspend fun removePending(generation: Long, id: String?) {
+        pendingStorage.withLock {
+            if (generation != pendingGeneration) return@withLock
+            attempt { stored { pendingStore.clear(id) } }
+        }
+    }
+
     /** Use the library off the main thread, after every earlier use has finished. */
     private fun withLibrary(block: suspend () -> Unit) {
         viewModelScope.launch {
@@ -464,7 +532,11 @@ class ChatViewModel(
 
     /** Wait until every use of the library made so far has finished. */
     @VisibleForTesting
-    internal suspend fun idle() = storage.withLock {}
+    internal suspend fun idle() {
+        storage.withLock {}
+        lastPendingJob?.join()
+        pendingStorage.withLock {}
+    }
 
     private suspend fun <T> stored(read: suspend () -> T): T = withContext(io) { read() }
 
@@ -486,6 +558,13 @@ class ChatViewModel(
             updatedAt = if (settled) clock() else it.updatedAt,
         )
     }
+}
+
+/** Convert a pending streaming snapshot restored after process death into a retryable error. */
+private fun SavedChat.asInterrupted(): SavedChat {
+    val last = messages.lastOrNull() ?: return this
+    if (last.status != MessageStatus.Streaming) return this
+    return copy(messages = messages.dropLast(1) + last.copy(status = MessageStatus.Error, error = INTERRUPTED_ERROR))
 }
 
 /** A library that could not be read or written: the device's storage, or the account's server. */

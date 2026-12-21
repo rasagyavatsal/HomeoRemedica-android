@@ -30,6 +30,7 @@ import io.github.rasagyavatsal.homeoremedica.api.HomeoRemedicaApi
 import io.github.rasagyavatsal.homeoremedica.chat.AccountLibrary
 import io.github.rasagyavatsal.homeoremedica.chat.ChatViewModel
 import io.github.rasagyavatsal.homeoremedica.chat.FileChatLibrary
+import io.github.rasagyavatsal.homeoremedica.chat.FilePendingAnswerStore
 import io.github.rasagyavatsal.homeoremedica.ui.AccountControls
 import io.github.rasagyavatsal.homeoremedica.ui.AppFrame
 import io.github.rasagyavatsal.homeoremedica.ui.AuthDialog
@@ -71,6 +72,7 @@ class MainActivity : ComponentActivity() {
                     preferences.lastChat,
                     initialMode = preferences.mode,
                     onModeChange = { preferences.mode = it },
+                    pendingStore = FilePendingAnswerStore(File(noBackupFilesDir, "pending.json")),
                 )
             }
         }

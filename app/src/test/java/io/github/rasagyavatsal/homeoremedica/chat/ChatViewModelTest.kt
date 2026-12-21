@@ -6,6 +6,7 @@ import io.github.rasagyavatsal.homeoremedica.api.ChatMode
 import io.github.rasagyavatsal.homeoremedica.api.ChatRequest
 import io.github.rasagyavatsal.homeoremedica.api.ChatTurn
 import io.github.rasagyavatsal.homeoremedica.api.HomeoRemedicaApi
+import io.github.rasagyavatsal.homeoremedica.api.INTERRUPTED_ERROR
 import io.github.rasagyavatsal.homeoremedica.api.Role
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,6 +44,7 @@ class ChatViewModelTest {
     private val paths = mutableListOf<String>()
     private val library = MemoryLibrary()
     private val lastChat = MemoryLastChat()
+    private val pendingStore = MemoryPendingStore()
     private var now = 1_000L
     private var ids = 0
     private val viewModels = mutableListOf<ChatViewModel>()
@@ -79,6 +81,7 @@ class ChatViewModelTest {
             UnconfinedTestDispatcher(),
             clock = { now++ },
             newId = { "chat-${ids++}" },
+            pendingStore = pendingStore,
         ).also { viewModels += it }
 
     private fun answer(text: String, history: List<ChatTurn>, summary: String? = null) {
@@ -446,6 +449,61 @@ class ChatViewModelTest {
         assertTrue(state.id != first.id)
         assertTrue(state.messages.isEmpty())
         assertEquals(listOf("theirs"), state.chats!!.map { it.id })
+    }
+
+    @Test
+    fun restoresInterruptedAndFailedQuestionsAcrossRestart() = runTest {
+        // Simulate process death mid-stream on a new chat.
+        lastChat.id = "killed-chat"
+        pendingStore.saved = SavedChat(
+            "killed-chat",
+            "Bryonia cough?",
+            100L,
+            listOf(
+                Message(0, Role.User, "Bryonia cough?"),
+                Message(1, Role.Assistant, "Dry cough", status = MessageStatus.Streaming),
+            ),
+            emptyList(),
+        )
+        val restored = viewModel()
+        val state = restored.state.first { it.messages.isNotEmpty() }
+        assertEquals("killed-chat", state.id)
+        assertEquals(MessageStatus.Error, state.messages.last().status)
+        assertEquals(INTERRUPTED_ERROR, state.messages.last().error)
+
+        // Retrying succeeds and clears pending state.
+        answer("Worse from motion.", listOf(ChatTurn(Role.User, "Bryonia cough?"), ChatTurn(Role.Assistant, "Worse from motion.")))
+        restored.retry()
+        assertEquals("Worse from motion.", restored.settled().messages.last().content)
+        restored.idle()
+        assertNull(pendingStore.saved)
+
+        // A failed follow-up persists across restart with the original error and history intact.
+        chatResponses += MockResponse().setResponseCode(502).setBody("""{"detail":"Provider down."}""")
+        restored.submit("And thirst?")
+        restored.settled()
+        val afterRestart = viewModel()
+        val reopened = afterRestart.state.first { it.messages.size == 4 }
+        assertEquals("And thirst?", reopened.messages[2].content)
+        assertEquals(MessageStatus.Error, reopened.messages[3].status)
+        assertEquals("Provider down.", reopened.messages[3].error)
+        assertEquals(2, reopened.history.size)
+
+        // Starting a new chat clears the pending failed question.
+        afterRestart.newChat()
+        assertNull(pendingStore.saved)
+    }
+
+    private class MemoryPendingStore : PendingAnswerStore {
+        @Volatile
+        var saved: SavedChat? = null
+        override suspend fun get(): SavedChat? = saved
+        override suspend fun save(chat: SavedChat) {
+            saved = chat
+        }
+        override suspend fun clear(id: String?) {
+            if (id == null || saved?.id == id) saved = null
+        }
     }
 
     private class MemoryLibrary : ChatLibrary {

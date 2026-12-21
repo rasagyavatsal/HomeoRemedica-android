@@ -121,3 +121,44 @@ class FileChatLibrary(private val file: File, private val io: CoroutineDispatche
         Files.move(partial.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE)
     }
 }
+
+/** Keeps an in-flight or failed question on the device so process death or restart does not drop it. */
+interface PendingAnswerStore {
+    suspend fun get(): SavedChat?
+    suspend fun save(chat: SavedChat)
+    suspend fun clear(id: String? = null)
+}
+
+object NoOpPendingAnswerStore : PendingAnswerStore {
+    override suspend fun get(): SavedChat? = null
+    override suspend fun save(chat: SavedChat) {}
+    override suspend fun clear(id: String?) {}
+}
+
+class FilePendingAnswerStore(
+    private val file: File,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) : PendingAnswerStore {
+    override suspend fun get(): SavedChat? = withContext(io) {
+        if (!file.exists()) return@withContext null
+        runCatching { ApiJson.decodeFromString<SavedChat>(file.readText()) }.getOrNull()
+    }
+
+    override suspend fun save(chat: SavedChat) = withContext(io) {
+        file.parentFile?.mkdirs()
+        val partial = File(file.parentFile, "${file.name}.tmp")
+        partial.writeText(ApiJson.encodeToString(chat))
+        Files.move(partial.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE)
+        Unit
+    }
+
+    override suspend fun clear(id: String?) = withContext(io) {
+        if (!file.exists()) return@withContext
+        if (id != null) {
+            val current = runCatching { ApiJson.decodeFromString<SavedChat>(file.readText()) }.getOrNull()
+            if (current != null && current.id != id) return@withContext
+        }
+        file.delete()
+        Unit
+    }
+}

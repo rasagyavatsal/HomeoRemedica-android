@@ -9,6 +9,7 @@ import io.github.rasagyavatsal.homeoremedica.api.HomeoRemedicaApi
 import io.github.rasagyavatsal.homeoremedica.api.Role
 import io.github.rasagyavatsal.homeoremedica.api.SavedChatBody
 import io.github.rasagyavatsal.homeoremedica.api.SavedMessage
+import io.github.rasagyavatsal.homeoremedica.api.SavedMessageStatus
 import io.github.rasagyavatsal.homeoremedica.api.toSaved
 import java.io.IOException
 
@@ -39,13 +40,29 @@ class AccountLibrary(
     override suspend fun open(id: String): SavedChat? {
         if (!hasSession()) return null
         val chat = api.getChat(signedIn(), id) ?: return null
-        val messages = chat.messages.map { Message(it.id, it.role, it.content, it.sources?.map { source -> source.toCitation() }) }
+        val messages = chat.messages.map {
+            Message(
+                it.id,
+                it.role,
+                it.content,
+                it.sources?.map { source -> source.toCitation() },
+                status = if (it.status == SavedMessageStatus.Stopped) MessageStatus.Stopped else null,
+            )
+        }
         val title = titleFrom(messages.firstOrNull { it.role == Role.User }?.content.orEmpty())
         return SavedChat(id, title, chat.updatedAt, messages, chat.history, chat.summary)
     }
 
     override suspend fun save(chat: SavedChat) {
-        val messages = savedMessages(chat.messages).map { SavedMessage(it.id, it.role, it.content, it.sources?.map { source -> source.toSaved() }) }
+        val messages = savedMessages(chat.messages).map {
+            SavedMessage(
+                it.id,
+                it.role,
+                it.content,
+                it.sources?.map { source -> source.toSaved() },
+                status = if (it.status == MessageStatus.Stopped) SavedMessageStatus.Stopped else null,
+            )
+        }
         api.putChat(signedIn(createIfMissing = true), chat.id, SavedChatBody(chat.title, chat.updatedAt, messages, chat.history, chat.summary))
     }
 
@@ -67,6 +84,50 @@ class AccountLibrary(
 
     /** Delete every chat and then the account itself. */
     suspend fun deleteAccount() = api.deleteAccount(signedIn())
+}
+
+/**
+ * Library used while an email sign-up is unverified: reads include guest chats already linked to
+ * the account on the server, while new saves stay on the device until the email is verified.
+ */
+class UnverifiedLibrary(
+    private val local: ChatLibrary,
+    private val remote: ChatLibrary,
+) : ChatLibrary {
+    override suspend fun list(): List<ChatSummary> {
+        val device = local.list()
+        val account = try {
+            remote.list()
+        } catch (_: IOException) {
+            emptyList()
+        } catch (_: ApiException) {
+            emptyList()
+        }
+        return (device + account).distinctBy { it.id }.sortedByDescending { it.updatedAt }
+    }
+
+    override suspend fun open(id: String): SavedChat? =
+        local.open(id) ?: try {
+            remote.open(id)
+        } catch (_: IOException) {
+            null
+        } catch (_: ApiException) {
+            null
+        }
+
+    override suspend fun save(chat: SavedChat) = local.save(chat)
+
+    override suspend fun remove(id: String) {
+        val onDevice = local.open(id) != null
+        if (onDevice) local.remove(id)
+        try {
+            remote.remove(id)
+        } catch (failure: IOException) {
+            if (!onDevice) throw failure
+        } catch (failure: ApiException) {
+            if (!onDevice) throw failure
+        }
+    }
 }
 
 /**
