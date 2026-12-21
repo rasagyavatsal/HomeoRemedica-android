@@ -1,5 +1,11 @@
 package io.github.rasagyavatsal.homeoremedica.answer
 
+import org.commonmark.ext.gfm.tables.TableBlock
+import org.commonmark.ext.gfm.tables.TableBody
+import org.commonmark.ext.gfm.tables.TableCell as CmTableCell
+import org.commonmark.ext.gfm.tables.TableHead
+import org.commonmark.ext.gfm.tables.TableRow
+import org.commonmark.ext.gfm.tables.TablesExtension
 import org.commonmark.node.BlockQuote
 import org.commonmark.node.BulletList
 import org.commonmark.node.Code
@@ -20,11 +26,18 @@ import org.commonmark.node.Text
 import org.commonmark.node.ThematicBreak
 import org.commonmark.parser.Parser
 
+/** Alignment for a Markdown table cell. */
+enum class TableAlign { Start, Center, End }
+
+/** A single cell within a Markdown [Block.Table]. */
+data class TableCell(val inlines: List<Inline>, val align: TableAlign = TableAlign.Start)
+
 /** A CommonMark document reduced to what answers use; raw HTML is dropped, as the web app's `skipHtml` does. */
 sealed interface Block {
     data class Paragraph(val inlines: List<Inline>) : Block
     data class Heading(val level: Int, val inlines: List<Inline>) : Block
     data class ListBlock(val ordered: Boolean, val start: Int, val items: List<List<Block>>) : Block
+    data class Table(val headers: List<TableCell>, val rows: List<List<TableCell>>) : Block
     data class Quote(val blocks: List<Block>) : Block
     data class CodeBlock(val code: String) : Block
     data object Rule : Block
@@ -40,7 +53,7 @@ sealed interface Inline {
     data object LineBreak : Inline
 }
 
-private val parser: Parser = Parser.builder().build()
+private val parser: Parser = Parser.builder().extensions(listOf(TablesExtension.create())).build()
 
 /** Parse an answer, turning its known `[n]` labels into [Inline.Citation]s. */
 fun parseAnswer(markdown: String, sourceCount: Int): List<Block> =
@@ -58,12 +71,35 @@ private fun block(node: Node): Block? = when (node) {
     is Heading -> Block.Heading(node.level, inlines(node))
     is BulletList -> Block.ListBlock(ordered = false, start = 1, items = items(node))
     is OrderedList -> Block.ListBlock(ordered = true, start = node.markerStartNumber ?: 1, items = items(node))
+    is TableBlock -> table(node)
     is BlockQuote -> Block.Quote(blocks(node))
     is FencedCodeBlock -> Block.CodeBlock(node.literal.removeSuffix("\n"))
     is IndentedCodeBlock -> Block.CodeBlock(node.literal.removeSuffix("\n"))
     is ThematicBreak -> Block.Rule
     else -> null
 }
+
+private fun table(node: TableBlock): Block.Table {
+    val headers = node.children().filterIsInstance<TableHead>()
+        .flatMap { it.children().filterIsInstance<TableRow>() }
+        .firstOrNull()
+        ?.let(::tableRow)
+        .orEmpty()
+    val rows = node.children().filterIsInstance<TableBody>()
+        .flatMap { it.children().filterIsInstance<TableRow>() }
+        .map(::tableRow)
+        .toList()
+    return Block.Table(headers, rows)
+}
+
+private fun tableRow(row: TableRow): List<TableCell> = row.children().filterIsInstance<CmTableCell>().map { cell ->
+    val align = when (cell.alignment) {
+        CmTableCell.Alignment.CENTER -> TableAlign.Center
+        CmTableCell.Alignment.RIGHT -> TableAlign.End
+        else -> TableAlign.Start
+    }
+    TableCell(inlines(cell), align)
+}.toList()
 
 private fun items(list: Node): List<List<Block>> = list.children().filterIsInstance<ListItem>().map(::blocks).toList()
 

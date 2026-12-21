@@ -57,6 +57,29 @@ class MarkdownTest {
         assertEquals(Block.Rule, blocks[3])
     }
 
+    @Test
+    fun parsesGfmTablesWithoutRawDashOrPipeText() {
+        val md = """
+            | Remedy | Notes | Rank |
+            | :--- | :---: | ---: |
+            | **Bryonia** | Dry cough | 1 |
+            | *Pulsatilla* | Weeping | 2 |
+        """.trimIndent()
+        val table = parseAnswer(md, 0).single() as Block.Table
+        assertEquals(
+            listOf(
+                TableCell(listOf(Text("Remedy")), TableAlign.Start),
+                TableCell(listOf(Text("Notes")), TableAlign.Center),
+                TableCell(listOf(Text("Rank")), TableAlign.End),
+            ),
+            table.headers,
+        )
+        assertEquals(2, table.rows.size)
+        assertEquals(listOf(Strong(listOf(Text("Bryonia")))), table.rows[0][0].inlines)
+        assertEquals(listOf(Inline.Emphasis(listOf(Text("Pulsatilla")))), table.rows[1][0].inlines)
+        assertEquals(TableAlign.End, table.rows[1][2].align)
+    }
+
     /** Merge adjacent text pieces, which CommonMark may split around punctuation. */
     private fun List<Block>.joined(): List<Block> = map { block ->
         if (block !is Paragraph) return@map block

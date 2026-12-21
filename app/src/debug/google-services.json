@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "119730286024-lpp8no1gbntjtqenpu2co7138fchphoj.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.rasagyavatsal.homeoremedica",
+            "certificate_hash": "cb1006b6045f5253e06a4cf04240a2f07d400f98"
+          }
+        },
+        {
           "client_id": "119730286024-r8bi44lvcpcdafkcu91hrmk6q0feie0n.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

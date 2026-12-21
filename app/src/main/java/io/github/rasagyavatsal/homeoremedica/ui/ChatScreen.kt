@@ -3,22 +3,23 @@ package io.github.rasagyavatsal.homeoremedica.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role as SemanticsRole
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TextField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -577,25 +578,17 @@ private fun ComposerArea(
                 Modifier
                     .onSizeChanged { onHeightChange(it.height) }
                     .navigationBarsPadding()
-                    .padding(top = if (short) 6.dp else 16.dp, bottom = if (short) 6.dp else if (wide) 16.dp else 12.dp),
+                    .padding(top = if (short) 4.dp else 12.dp, bottom = if (short) 6.dp else if (wide) 16.dp else 12.dp),
             ) {
                 Box(if (state.messages.isEmpty()) Modifier.rise(welcome, TAGLINE_MILLIS) else Modifier) {
-                    Column {
-                        Composer(state, short, onDraftChange, onSubmit, onStop)
-                        ModeToggle(
-                            selected = state.mode,
-                            enabled = !state.busy,
-                            onSelect = onModeChange,
-                            modifier = Modifier.padding(top = if (short) 4.dp else 8.dp),
-                        )
-                    }
+                    Composer(state, short, onDraftChange, onModeChange, onSubmit, onStop)
                 }
             }
         }
     }
 }
 
-/** Switches HomoeoLM-1 between Fast (single-round refinement) and Deep (multi-round verification). */
+/** Switches HomoeoLM-1 between Fast (single-round refinement) and Deep (multi-round verification) inside the composer. */
 @Composable
 private fun ModeToggle(
     selected: ChatMode,
@@ -603,111 +596,160 @@ private fun ModeToggle(
     onSelect: (ChatMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
-    Row(
-        modifier.semantics { contentDescription = "Answer mode" },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        modifier = modifier
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
+            .selectableGroup()
+            .semantics { contentDescription = "Answer mode" },
+        shape = CircleShape,
+        color = colors.surface,
     ) {
-        for (mode in ChatMode.entries) {
-            val chosen = mode == selected
-            val radius by animateDpAsState(if (chosen) 20.dp else 10.dp, motion.fastSpatialSpec(), label = "modeShape")
-            FilterChip(
-                selected = chosen,
-                onClick = { onSelect(mode) },
-                enabled = enabled,
-                label = { Text(mode.label) },
-                shape = RoundedCornerShape(radius),
-                leadingIcon = {
-                    AnimatedVisibility(
-                        chosen,
-                        enter = expandHorizontally(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
-                        exit = shrinkHorizontally(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
-                    ) {
-                        Icon(Icons.Check, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize))
-                    }
-                },
-            )
+        Row(
+            Modifier.padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            for (mode in ChatMode.entries) {
+                val chosen = mode == selected
+                val bg by animateColorAsState(
+                    if (chosen) colors.primaryContainer else Color.Transparent,
+                    motion.fastEffectsSpec(),
+                    label = "modeBg",
+                )
+                val fg by animateColorAsState(
+                    if (chosen) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                    motion.fastEffectsSpec(),
+                    label = "modeFg",
+                )
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(bg)
+                        .selectable(
+                            selected = chosen,
+                            enabled = enabled,
+                            role = SemanticsRole.RadioButton,
+                            onClick = { onSelect(mode) },
+                        )
+                        .heightIn(min = 34.dp)
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        mode.label,
+                        style = if (chosen) MaterialTheme.typography.labelMediumEmphasized else MaterialTheme.typography.labelMedium,
+                        color = fg,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
         }
     }
 }
 
 /**
- * The message box: an extra large rounded container, its text and, at its end, a wide filled icon button to send,
- * or a tonal one to stop, whose shapes morph as they are pressed.
+ * The message box: an extra large rounded container holding the input text above a compact bottom bar with
+ * the Fast/Deep mode switcher, optional character counter, and the send/stop button.
  */
 @Composable
-private fun Composer(state: ChatState, short: Boolean, onDraftChange: (String) -> Unit, onSubmit: () -> Unit, onStop: () -> Unit) {
+private fun Composer(
+    state: ChatState,
+    short: Boolean,
+    onDraftChange: (String) -> Unit,
+    onModeChange: (ChatMode) -> Unit,
+    onSubmit: () -> Unit,
+    onStop: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val compact = LocalCompact.current
     val canSend = !state.busy && state.draft.isNotBlank()
-    val container = colors.surfaceContainerHigh
-    TextField(
-        value = state.draft,
-        onValueChange = onDraftChange,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(max = if (short) 112.dp else 240.dp)
-            .onPreviewKeyEvent { event ->
-                // Enter sends; Shift+Enter adds a line.
-                val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
-                if (enter && !event.isShiftPressed) {
-                    if (event.type == KeyEventType.KeyDown) onSubmit()
-                    true
-                } else {
-                    false
-                }
-            }
-            .semantics { contentDescription = "Message" },
-        textStyle = MaterialTheme.typography.bodyLarge,
-        placeholder = {
-            Text(
-                // Short enough for one line of a phone's box.
-                if (compact) "Ask about a remedy or symptom…" else "Ask about a remedy, symptom or principle…",
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        trailingIcon = {
-            // Send and stop trade places by scaling through each other, on the spatial spring.
-            val motion = MaterialTheme.motionScheme
-            AnimatedContent(
-                state.busy,
-                Modifier.padding(end = 8.dp),
-                transitionSpec = {
-                    (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.6f))
-                        .togetherWith(fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.6f))
-                },
-                label = "send",
-            ) { busy -> if (busy) StopButton(onStop) else SendButton(canSend, onSubmit) }
-        },
-        // A count of what is left, once the question nears its limit.
-        supportingText = if (state.draft.length >= COUNTER_FROM) {
-            {
-                val count = NumberFormat.getIntegerInstance()
-                Text(
-                    "${count.format(state.draft.length)} / ${count.format(MAX_QUESTION_CHARS)}",
-                    textAlign = TextAlign.End,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-        } else {
-            null
-        },
-        maxLines = if (short) 3 else 6,
+    Surface(
         shape = MaterialTheme.shapes.extraLarge,
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = container,
-            unfocusedContainerColor = container,
-            disabledContainerColor = container,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            disabledIndicatorColor = Color.Transparent,
-        ),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-        keyboardActions = KeyboardActions(onSend = { onSubmit() }),
-    )
+        color = colors.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            BasicTextField(
+                value = state.draft,
+                onValueChange = onDraftChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = if (short) 96.dp else 200.dp)
+                    .padding(start = 18.dp, end = 18.dp, top = if (short) 10.dp else 14.dp, bottom = 6.dp)
+                    .onPreviewKeyEvent { event ->
+                        // Enter sends; Shift+Enter adds a line.
+                        val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
+                        if (enter && !event.isShiftPressed) {
+                            if (event.type == KeyEventType.KeyDown) onSubmit()
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    .semantics { contentDescription = "Message" },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+                cursorBrush = SolidColor(colors.primary),
+                maxLines = if (short) 3 else 6,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { onSubmit() }),
+                decorationBox = { innerTextField ->
+                    Box(Modifier.fillMaxWidth()) {
+                        if (state.draft.isEmpty()) {
+                            Text(
+                                // Short enough for one line of a phone's box.
+                                if (compact) "Ask about a remedy or symptom…" else "Ask about a remedy, symptom or principle…",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        innerTextField()
+                    }
+                },
+            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 10.dp, end = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ModeToggle(
+                    selected = state.mode,
+                    enabled = !state.busy,
+                    onSelect = onModeChange,
+                )
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    // A count of what is left, once the question nears its limit.
+                    if (state.draft.length >= COUNTER_FROM) {
+                        val count = NumberFormat.getIntegerInstance()
+                        Text(
+                            "${count.format(state.draft.length)} / ${count.format(MAX_QUESTION_CHARS)}",
+                            textAlign = TextAlign.End,
+                            color = colors.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            maxLines = 1,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                }
+                // Send and stop trade places by scaling through each other, on the spatial spring.
+                val motion = MaterialTheme.motionScheme
+                AnimatedContent(
+                    state.busy,
+                    transitionSpec = {
+                        (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.6f))
+                            .togetherWith(fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.6f))
+                    },
+                    label = "send",
+                ) { busy -> if (busy) StopButton(onStop) else SendButton(canSend, onSubmit) }
+            }
+        }
+    }
 }
 
 @Composable
