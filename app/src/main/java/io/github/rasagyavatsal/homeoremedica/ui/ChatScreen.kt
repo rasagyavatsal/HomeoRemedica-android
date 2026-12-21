@@ -711,32 +711,33 @@ private fun Composer(
                     }
                 },
             )
+            // A count of what is left, on its own line above the controls so it never crowds Fast/Deep at large font scales.
+            if (state.draft.length >= COUNTER_FROM) {
+                val count = NumberFormat.getIntegerInstance()
+                Text(
+                    "${count.format(state.draft.length)} / ${count.format(MAX_QUESTION_CHARS)}",
+                    textAlign = TextAlign.End,
+                    color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 2.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
             Row(
                 Modifier
                     .fillMaxWidth()
                     .padding(start = 10.dp, end = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 ModeToggle(
                     selected = state.mode,
                     enabled = !state.busy,
                     onSelect = onModeChange,
                 )
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    // A count of what is left, once the question nears its limit.
-                    if (state.draft.length >= COUNTER_FROM) {
-                        val count = NumberFormat.getIntegerInstance()
-                        Text(
-                            "${count.format(state.draft.length)} / ${count.format(MAX_QUESTION_CHARS)}",
-                            textAlign = TextAlign.End,
-                            color = colors.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                            maxLines = 1,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                    }
-                }
                 // Send and stop trade places by scaling through each other, on the spatial spring.
                 val motion = MaterialTheme.motionScheme
                 AnimatedContent(

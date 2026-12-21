@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -52,7 +55,7 @@ fun Welcome(bottomPadding: Dp) {
         contentAlignment = if (compact) Alignment.BottomStart else Alignment.Center,
     ) {
         Column(
-            Modifier.padding(vertical = if (compact) 32.dp else 64.dp),
+            Modifier.verticalScroll(rememberScrollState()).padding(vertical = if (compact) 32.dp else 64.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
             horizontalAlignment = if (compact) Alignment.Start else Alignment.CenterHorizontally,
         ) {
@@ -79,7 +82,7 @@ private fun Emblem(size: Dp) {
     }
     Box(
         Modifier
-            .size(size)
+            .requiredSize(size)
             .graphicsLayer {
                 scaleX = grow.value
                 scaleY = grow.value

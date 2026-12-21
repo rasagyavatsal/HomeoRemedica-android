@@ -3,6 +3,7 @@ package io.github.rasagyavatsal.homeoremedica.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -159,82 +160,101 @@ private fun TableView(table: Block.Table, colors: ColorScheme) {
         color = rowBg,
         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f)),
     ) {
-        Box(Modifier.horizontalScroll(rememberScrollState())) {
-            Layout(
-                modifier = Modifier.drawBehind {
-                    val heights = metrics.rowHeights
-                    if (heights.isEmpty()) return@drawBehind
-                    val strokePx = 1.dp.toPx()
-                    var y = 0f
-                    heights.forEachIndexed { rowIndex, h ->
-                        val height = h.toFloat()
-                        if (hasHeader && rowIndex == 0) {
-                            drawRect(
-                                color = headerBg,
-                                topLeft = androidx.compose.ui.geometry.Offset.Zero,
-                                size = androidx.compose.ui.geometry.Size(size.width, height),
-                            )
-                        }
-                        if (rowIndex > 0) {
-                            drawLine(
-                                color = dividerColor,
-                                start = androidx.compose.ui.geometry.Offset(0f, y),
-                                end = androidx.compose.ui.geometry.Offset(size.width, y),
-                                strokeWidth = strokePx,
-                            )
-                        }
-                        y += height
-                    }
-                },
-                content = {
-                    allRows.forEachIndexed { rowIndex, row ->
-                        val isHeader = hasHeader && rowIndex == 0
-                        for (colIndex in 0 until colCount) {
-                            val cell = row.getOrNull(colIndex) ?: TableCell(emptyList())
-                            val textAlign = when (cell.align) {
-                                TableAlign.Center -> TextAlign.Center
-                                TableAlign.End -> TextAlign.End
-                                TableAlign.Start -> TextAlign.Start
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val minTableWidth = maxWidth
+            Box(Modifier.horizontalScroll(rememberScrollState())) {
+                Layout(
+                    modifier = Modifier.drawBehind {
+                        val heights = metrics.rowHeights
+                        if (heights.isEmpty()) return@drawBehind
+                        val strokePx = 1.dp.toPx()
+                        var y = 0f
+                        heights.forEachIndexed { rowIndex, h ->
+                            val height = h.toFloat()
+                            if (hasHeader && rowIndex == 0) {
+                                drawRect(
+                                    color = headerBg,
+                                    topLeft = androidx.compose.ui.geometry.Offset.Zero,
+                                    size = androidx.compose.ui.geometry.Size(size.width, height),
+                                )
                             }
-                            Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                                InlineText(cell.inlines, (if (isHeader) headerStyle else cellStyle).copy(textAlign = textAlign), colors)
+                            if (rowIndex > 0) {
+                                drawLine(
+                                    color = dividerColor,
+                                    start = androidx.compose.ui.geometry.Offset(0f, y),
+                                    end = androidx.compose.ui.geometry.Offset(size.width, y),
+                                    strokeWidth = strokePx,
+                                )
+                            }
+                            y += height
+                        }
+                    },
+                    content = {
+                        allRows.forEachIndexed { rowIndex, row ->
+                            val isHeader = hasHeader && rowIndex == 0
+                            for (colIndex in 0 until colCount) {
+                                val cell = row.getOrNull(colIndex) ?: TableCell(emptyList())
+                                val textAlign = when (cell.align) {
+                                    TableAlign.Center -> TextAlign.Center
+                                    TableAlign.End -> TextAlign.End
+                                    TableAlign.Start -> TextAlign.Start
+                                }
+                                Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                    InlineText(
+                                        cell.inlines,
+                                        (if (isHeader) headerStyle else cellStyle).copy(textAlign = textAlign),
+                                        colors,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                             }
                         }
-                    }
-                },
-            ) { measurables, _ ->
-                val minColPx = 96.dp.roundToPx()
-                val maxColPx = 220.dp.roundToPx()
-                val rowCount = allRows.size
+                    },
+                ) { measurables, _ ->
+                    val minColPx = 96.dp.roundToPx()
+                    val maxColPx = 220.dp.roundToPx()
+                    val minTablePx = minTableWidth.roundToPx()
+                    val rowCount = allRows.size
 
-                val colWidths = IntArray(colCount) { col ->
-                    var width = minColPx
-                    for (row in 0 until rowCount) {
-                        val natural = measurables[row * colCount + col].maxIntrinsicWidth(Constraints.Infinity)
-                        if (natural > width) width = natural
-                    }
-                    width.coerceAtMost(maxColPx)
-                }
-                val rowHeights = IntArray(rowCount)
-                val placeables = Array(measurables.size) { index ->
-                    val row = index / colCount
-                    val col = index % colCount
-                    val p = measurables[index].measure(Constraints(minWidth = colWidths[col], maxWidth = colWidths[col]))
-                    if (p.height > rowHeights[row]) rowHeights[row] = p.height
-                    p
-                }
-                metrics.rowHeights = rowHeights
-                val totalWidth = colWidths.sum()
-                val totalHeight = rowHeights.sum()
-                layout(totalWidth, totalHeight) {
-                    var y = 0
-                    for (row in 0 until rowCount) {
-                        var x = 0
-                        for (col in 0 until colCount) {
-                            placeables[row * colCount + col].placeRelative(x, y)
-                            x += colWidths[col]
+                    val colWidths = IntArray(colCount) { col ->
+                        var width = minColPx
+                        for (row in 0 until rowCount) {
+                            val natural = measurables[row * colCount + col].maxIntrinsicWidth(Constraints.Infinity)
+                            if (natural > width) width = natural
                         }
-                        y += rowHeights[row]
+                        width.coerceAtMost(maxColPx)
+                    }
+                    // Expand columns proportionally to fill the card width when a table has fewer/narrower columns.
+                    val naturalTotal = colWidths.sum()
+                    if (naturalTotal < minTablePx) {
+                        var remaining = minTablePx - naturalTotal
+                        for (col in 0 until colCount) {
+                            val share = if (col == colCount - 1) remaining else (minTablePx - naturalTotal) / colCount
+                            colWidths[col] += share
+                            remaining -= share
+                        }
+                    }
+                    val rowHeights = IntArray(rowCount)
+                    val placeables = Array(measurables.size) { index ->
+                        val row = index / colCount
+                        val col = index % colCount
+                        val p = measurables[index].measure(Constraints(minWidth = colWidths[col], maxWidth = colWidths[col]))
+                        if (p.height > rowHeights[row]) rowHeights[row] = p.height
+                        p
+                    }
+                    metrics.rowHeights = rowHeights
+                    val totalWidth = colWidths.sum()
+                    val totalHeight = rowHeights.sum()
+                    layout(totalWidth, totalHeight) {
+                        var y = 0
+                        for (row in 0 until rowCount) {
+                            var x = 0
+                            for (col in 0 until colCount) {
+                                placeables[row * colCount + col].placeRelative(x, y)
+                                x += colWidths[col]
+                            }
+                            y += rowHeights[row]
+                        }
                     }
                 }
             }
@@ -247,9 +267,10 @@ private fun InlineText(
     inlines: List<Inline>,
     style: TextStyle,
     colors: ColorScheme,
+    modifier: Modifier = Modifier,
 ) {
     val text = remember(inlines, colors) { annotate(inlines, colors) }
-    BasicText(text, style = style)
+    BasicText(text, modifier = modifier, style = style)
 }
 
 private fun annotate(inlines: List<Inline>, colors: ColorScheme): AnnotatedString = buildAnnotatedString {
