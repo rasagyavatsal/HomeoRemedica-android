@@ -1,5 +1,28 @@
 # Changelog
 
+## [3.14.0](https://github.com/rasagyavatsal/homeoremedica-android/compare/v3.13.0...v3.14.0) (2026-12-21)
+
+
+### Features
+
+* add fast and deep HomoeoLM-1 modes and stream progress ([41905f4](https://github.com/rasagyavatsal/homeoremedica-android/commit/41905f461854a5e47701abe9dbb9a9ffc0d1bf97))
+* add HomoeoLM-1 model picker under chat title ([aed74d1](https://github.com/rasagyavatsal/homeoremedica-android/commit/aed74d179d33f064ea4d3b69928ec205182f4e2e))
+* add mode toggle, remove citations UI, and update legal copy ([4536f0d](https://github.com/rasagyavatsal/homeoremedica-android/commit/4536f0d7314d73c6a10caaf1da42c5e246e5da56))
+* move mode toggle into composer, render GFM tables, and add debug SHA ([87c4ac1](https://github.com/rasagyavatsal/homeoremedica-android/commit/87c4ac1386cdb9ea20b70747df89f305cf1fee23))
+* use Material 3 Expressive connected button group for mode toggle ([a0d9898](https://github.com/rasagyavatsal/homeoremedica-android/commit/a0d9898ae778ab33b8c6b8ea4c29477f0fc0767b))
+* warm up Memory Model when app opens or resumes ([f9df348](https://github.com/rasagyavatsal/homeoremedica-android/commit/f9df348cdfff565cc80aa9a2fa4d9047f8cca2f0))
+
+
+### Bug Fixes
+
+* avoid double-measuring table cells in MarkdownText ([a18b5c3](https://github.com/rasagyavatsal/homeoremedica-android/commit/a18b5c3a8510f6aa97a0b234ce70df831587869b))
+* keep sidebar wordmark on one line without hiding theme toggle ([c188399](https://github.com/rasagyavatsal/homeoremedica-android/commit/c18839918d588e64a84549a8f025f8f91e80018e))
+* polish table layout, composer counter, and welcome emblem ([488b6df](https://github.com/rasagyavatsal/homeoremedica-android/commit/488b6df1451c0b14bd37ef4ae394f143a7e978dd))
+* preserve stopped status, guest chats on unverified sign-up, and pending questions ([7f418e1](https://github.com/rasagyavatsal/homeoremedica-android/commit/7f418e10953da4effcaffffe9665ad76dcab3753))
+* preserve updatedAt on undo, show stopped placeholder, and update legal copy ([70aeb31](https://github.com/rasagyavatsal/homeoremedica-android/commit/70aeb3167c32b0a38ed341b1173e4f1f6584abf5))
+* remove ButtonGroup width animation glitch from mode toggle ([504500a](https://github.com/rasagyavatsal/homeoremedica-android/commit/504500acc9a9fd699adf9090f9e27ccbccbd04d2))
+* stack HomeoRemedica wordmark tightly on launch screen ([5af9a4c](https://github.com/rasagyavatsal/homeoremedica-android/commit/5af9a4cdf892e764bac377fdd23413c23b4b8329))
+
 ## [3.13.0](https://github.com/rasagyavatsal/homeoremedica-android/compare/v3.12.0...v3.13.0) (2026-12-17)
 
 
