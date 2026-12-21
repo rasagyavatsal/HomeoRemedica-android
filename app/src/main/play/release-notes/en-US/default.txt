@@ -1,3 +1,6 @@
-What's new in 3.9
-- Cases are answered straight away, without reviewing their symptoms first
-- The app asks you to update when your version is too old to get answers
+What's new in 3.14
+- Powered by HomoeoLM-1 across five classical homoeopathic books
+- Choose Fast or Deep answer modes right inside the composer
+- Improved formatting with comparison tables and clearer headings
+- Faster first reply with automatic startup warm-up
+- Guest chats save automatically and move over when you sign in

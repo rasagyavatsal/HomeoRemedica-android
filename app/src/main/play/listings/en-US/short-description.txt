@@ -1,1 +1,1 @@
-Ask questions of seven classic homoeopathic books and get cited answers.
+Ask HomoeoLM-1 questions across five classical homoeopathic reference books.
