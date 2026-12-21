@@ -482,6 +482,7 @@ class ChatViewModelTest {
         chatResponses += MockResponse().setResponseCode(502).setBody("""{"detail":"Provider down."}""")
         restored.submit("And thirst?")
         restored.settled()
+        restored.idle()
         val afterRestart = viewModel()
         val reopened = afterRestart.state.first { it.messages.size == 4 }
         assertEquals("And thirst?", reopened.messages[2].content)
@@ -491,6 +492,7 @@ class ChatViewModelTest {
 
         // Starting a new chat clears the pending failed question.
         afterRestart.newChat()
+        afterRestart.idle()
         assertNull(pendingStore.saved)
     }
 
