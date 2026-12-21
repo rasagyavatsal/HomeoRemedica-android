@@ -158,6 +158,15 @@ class HomeoRemedicaApiTest {
     }
 
     @Test
+    fun readsUpdatedAtFromSavedConversation() = runTest {
+        server.enqueue(
+            MockResponse().setHeader("Content-Type", "application/json")
+                .setBody("""{"messages":[],"history":[],"updatedAt":1700000000000}"""),
+        )
+        assertEquals(1_700_000_000_000L, api.getChat("tok", "chat-1")?.updatedAt)
+    }
+
+    @Test
     fun readsMultilineAndCrlfEvents() {
         val reader = ServerSentEventReader(Buffer().writeUtf8(": comment\r\n\r\nevent: text\r\ndata: one\r\ndata:two\r\n\r\ndata: last"))
         assertEquals(ServerSentEvent("text", "one\ntwo"), reader.next())

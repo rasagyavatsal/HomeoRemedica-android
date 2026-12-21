@@ -355,8 +355,11 @@ class ChatViewModel(
     }
 
     private suspend fun delete(library: ChatLibrary, id: String) {
+        val previousUpdatedAt = _state.value.chats?.find { it.id == id }?.updatedAt ?: 0L
         val chat = try {
-            stored { library.open(id) }.also { stored { library.remove(id) } }
+            stored { library.open(id) }?.let { opened ->
+                if (opened.updatedAt == 0L && previousUpdatedAt > 0L) opened.copy(updatedAt = previousUpdatedAt) else opened
+            }.also { stored { library.remove(id) } }
         } catch (failure: Exception) {
             if (!unreachable(failure)) throw failure
             _state.update { it.copy(restorable = false, notice = "That chat could not be deleted. ${reason(failure)}") }

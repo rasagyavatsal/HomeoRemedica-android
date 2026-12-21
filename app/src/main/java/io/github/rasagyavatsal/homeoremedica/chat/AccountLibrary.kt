@@ -41,7 +41,7 @@ class AccountLibrary(
         val chat = api.getChat(signedIn(), id) ?: return null
         val messages = chat.messages.map { Message(it.id, it.role, it.content, it.sources?.map { source -> source.toCitation() }) }
         val title = titleFrom(messages.firstOrNull { it.role == Role.User }?.content.orEmpty())
-        return SavedChat(id, title, 0, messages, chat.history, chat.summary)
+        return SavedChat(id, title, chat.updatedAt, messages, chat.history, chat.summary)
     }
 
     override suspend fun save(chat: SavedChat) {

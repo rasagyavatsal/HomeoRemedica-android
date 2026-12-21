@@ -48,6 +48,7 @@ data class SavedConversation(
     val messages: List<SavedMessage>,
     val history: List<ChatTurn>,
     val summary: String? = null,
+    val updatedAt: Long = 0,
 )
 
 /** A saved chat as `GET /api/chats` lists it. */

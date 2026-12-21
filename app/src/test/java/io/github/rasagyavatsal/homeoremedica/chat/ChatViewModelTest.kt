@@ -335,6 +335,31 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun preservesUpdatedAtOnUndoWhenOpenedChatOmitsTimestamp() = runTest {
+        val saved = SavedChat("c1", "Pulsatilla?", 50_000L, listOf(Message(0, Role.User, "Pulsatilla?"), Message(1, Role.Assistant, "Mild.")), emptyList())
+        val zeroTimestampLibrary = object : ChatLibrary {
+            val stored = mutableMapOf("c1" to saved)
+            override suspend fun list() = stored.values.map { it.summarize() }
+            override suspend fun open(id: String) = stored[id]?.copy(updatedAt = 0L)
+            override suspend fun save(chat: SavedChat) {
+                stored[chat.id] = chat
+            }
+            override suspend fun remove(id: String) {
+                stored.remove(id)
+            }
+        }
+        val vm = viewModel(library = zeroTimestampLibrary)
+        vm.state.first { it.chats != null }
+
+        vm.deleteChat("c1")
+        vm.undoDelete()
+        vm.idle()
+
+        assertEquals(50_000L, zeroTimestampLibrary.stored["c1"]?.updatedAt)
+        assertEquals(50_000L, vm.state.value.chats?.single()?.updatedAt)
+    }
+
+    @Test
     fun eachDeletionGetsItsOwnNotice() = runTest {
         val vm = viewModel()
         vm.ask("Pulsatilla?", "Mild.")

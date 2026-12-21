@@ -54,7 +54,7 @@ enum class LegalPageName(val title: String) {
 /** Opens a legal page over the app, from the practitioner notice or the account menu. */
 val LocalOpenLegal = compositionLocalOf<(LegalPageName) -> Unit> { {} }
 
-private const val EFFECTIVE = "4 November 2026"
+private const val EFFECTIVE = "21 December 2026"
 private const val CONTACT = "rasagyavatsal16@gmail.com"
 
 /** One block of a legal page. */
@@ -138,7 +138,7 @@ private val Privacy = listOf(
             "Google Cloud and Firebase",
             "host the service and HomoeoLM-1 memory model, sign you in and store accounts, chats and ratings.",
         ),
-        lead("OpenRouter", "receives each question and recent conversation context to retrieve relevant material and write the answer."),
+        lead("OpenRouter", "receives each question, recent conversation context, and retrieved historical notes to prepare the answer."),
     ),
     p("These providers may process data outside India under their own terms."),
     h("Patient information"),

@@ -496,7 +496,7 @@ private fun Reply(
             ReplyPhase.Waiting -> Progress(message.progress ?: "Thinking…", Modifier.fillMaxWidth())
             ReplyPhase.Content -> Column(Modifier.fillMaxWidth()) {
                 val note = @Composable {
-                    if (message.status == MessageStatus.Stopped) {
+                    if (message.status == MessageStatus.Stopped || message.content.isEmpty()) {
                         Text(
                             if (message.content.isNotEmpty()) "Stopped before the answer finished." else "Stopped.",
                             style = MaterialTheme.typography.bodyMedium,
