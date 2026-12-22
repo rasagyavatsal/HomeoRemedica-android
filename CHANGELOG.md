@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.16.0](https://github.com/rasagyavatsal/homeoremedica-android/compare/v3.15.0...v3.16.0) (2026-12-22)
+
+
+### Features
+
+* warm up on signed-in composer focus instead of app resume ([29657ff](https://github.com/rasagyavatsal/homeoremedica-android/commit/29657ff5bf10135193e53aa70e1e23e75ad324d9))
+
 ## [3.15.0](https://github.com/rasagyavatsal/homeoremedica-android/compare/v3.14.0...v3.15.0) (2026-12-22)
 
 
