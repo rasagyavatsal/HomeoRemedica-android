@@ -334,11 +334,13 @@ class ChatViewModel(
     fun stop() {
         val job = request
         if (job == null) return
+        val hadText = _state.value.messages.lastOrNull()?.content?.isNotEmpty() == true
         request = null
         job.cancel()
         updateAnswer(settled = true) { Message(it.id, Role.Assistant, it.content, it.sources, MessageStatus.Stopped) }
         clearPending(_state.value.id)
         save()
+        if (hadText) onAnswerSettled()
     }
 
     /** Start a new chat, stopping any answer in progress. */

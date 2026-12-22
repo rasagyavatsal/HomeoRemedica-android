@@ -70,6 +70,10 @@ import io.github.rasagyavatsal.homeoremedica.account.Account
 import io.github.rasagyavatsal.homeoremedica.api.ApiException
 import io.github.rasagyavatsal.homeoremedica.api.BillingStatus
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * The rail's profile: a guest, or the signed-in [account], which opens the legal pages, what can be done, and
@@ -335,15 +339,26 @@ private fun PlanSummary(billing: BillingStatus, modifier: Modifier = Modifier) {
         "Fast: ${billing.usage.fastUsed} / ${billing.usage.fastLimit}"
     }
     val deepText = "Deep: ${billing.usage.deepUsed} / ${billing.usage.deepLimit}"
+    val endsDate = if (billing.cancelAtPeriodEnd) formatBillingDate(billing.currentPeriodEnd) else null
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("$planName plan", style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.onSurface)
         Text("$fastText · $deepText", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!endsDate.isNullOrEmpty()) {
+            Text("Ends $endsDate", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Text(
             "To upgrade or manage your plan, visit our website and sign in with the same account.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+private val BillingDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM uuuu", Locale.forLanguageTag("en-IN"))
+
+private fun formatBillingDate(iso: String?): String? {
+    if (iso.isNullOrBlank()) return null
+    return runCatching { Instant.parse(iso).atZone(ZoneId.systemDefault()).format(BillingDateFormat) }.getOrNull()
 }
 
 @Composable

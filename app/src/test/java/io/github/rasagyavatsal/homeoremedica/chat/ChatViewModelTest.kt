@@ -183,6 +183,39 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun refreshesBillingWhenStoppingAfterTextStreamedButNotBefore() = runTest {
+        var settledCalls = 0
+        val vm = ChatViewModel(
+            HomeoRemedicaApi(server.url("/").toString()),
+            library,
+            lastChat,
+            UnconfinedTestDispatcher(),
+            clock = { now++ },
+            newId = { "chat-${ids++}" },
+            pendingStore = pendingStore,
+            onAnswerSettled = { settledCalls++ },
+        ).also { viewModels += it }
+
+        val progress = "event: progress\ndata: {\"stage\":\"Grounding query…\"}\n\n"
+        chatResponses += MockResponse().setHeader("Content-Type", "text/event-stream")
+            .setBody(progress + "event: text\ndata: {\"text\":\"Late\"}\n\n")
+            .throttleBody(progress.toByteArray(Charsets.UTF_8).size.toLong(), 60, TimeUnit.SECONDS)
+        vm.submit("Early stop?")
+        vm.state.first { it.messages.last().progress == "Grounding query…" }
+        vm.stop()
+        assertEquals(0, settledCalls)
+
+        val first = "event: text\ndata: {\"text\":\"Mild\"}\n\n"
+        chatResponses += MockResponse().setHeader("Content-Type", "text/event-stream")
+            .setBody(first + "event: text\ndata: {\"text\":\" and gentle.\"}\n\n")
+            .throttleBody(first.length.toLong(), 60, TimeUnit.SECONDS)
+        vm.submit("Late stop?")
+        vm.state.first { it.messages.last().content == "Mild" }
+        vm.stop()
+        assertEquals(1, settledCalls)
+    }
+
+    @Test
     fun sendsTheSelectedModeAndKeepsItAcrossNewChats() = runTest {
         val persisted = mutableListOf<ChatMode>()
         val vm = ChatViewModel(
