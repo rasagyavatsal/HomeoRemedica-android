@@ -1,6 +1,5 @@
-What's new in 3.14
-- Powered by HomeoLM-1 across five classical homoeopathic books
-- Choose Fast or Deep answer modes right inside the composer
-- Improved formatting with comparison tables and clearer headings
-- Faster first reply with automatic startup warm-up
-- Guest chats save automatically and move over when you sign in
+What's new in 3.15
+- Sign in with Google or a verified email to ask questions and sync chats
+- Sign-in opens first when signed out, with an inline Sign in button on auth errors
+- View your plan and monthly Fast and Deep question usage in the menu
+- Updated HomeoLM-1 naming and more reliable email verification
