@@ -54,7 +54,7 @@ enum class LegalPageName(val title: String) {
 /** Opens a legal page over the app, from the practitioner notice or the account menu. */
 val LocalOpenLegal = compositionLocalOf<(LegalPageName) -> Unit> { {} }
 
-private const val EFFECTIVE = "21 December 2026"
+private const val EFFECTIVE = "22 December 2026"
 private const val CONTACT = "rasagyavatsal16@gmail.com"
 
 /** One block of a legal page. */
@@ -121,6 +121,11 @@ private val Privacy = listOf(
             "Ratings.",
             "When you rate an answer, we keep the question, the answer, your rating, the reasons you chose and any comment.",
         ),
+        lead(
+            "Billing.",
+            "If you subscribe on our website, we store your subscription status, Dodo Payments customer and subscription IDs, " +
+                "billing period dates, and monthly Fast and Deep question counts. We never receive or store your card or UPI details.",
+        ),
         lead("Technical.", "Your IP address, held briefly in memory to enforce rate limits and never saved."),
     ),
     p(
@@ -139,6 +144,7 @@ private val Privacy = listOf(
             "host the service and HomeoLM-1 memory model, sign you in and store accounts, chats and ratings.",
         ),
         lead("OpenRouter", "receives each question, recent conversation context, and retrieved historical notes to prepare the answer."),
+        lead("Dodo Payments", "processes web subscription payments, taxes, invoices and billing portal sessions as Merchant of Record."),
     ),
     p("These providers may process data outside India under their own terms."),
     h("Patient information"),
@@ -192,9 +198,25 @@ private val Terms = listOf(
         "The source texts are in the public domain. The app, its code and how it arranges the texts belong to Rasagya " +
             "Vatsal. You may use the answers in your practice.",
     ),
+    h("Plans and billing"),
+    p(
+        "HomeoRemedica offers a Free plan (15 Fast questions and 2 Deep analyses per calendar month) and a Pro monthly subscription " +
+            "at ₹1,000 per month (unlimited fair-use Fast questions and 60 Deep analyses per billing period). Paid subscriptions are " +
+            "purchased and managed on our website through Dodo Payments, which acts as Merchant of Record and handles taxes, invoices " +
+            "and payment processing.",
+    ),
+    p {
+        append(
+            "Subscriptions renew automatically each billing period unless cancelled before renewal through the billing portal on our website. " +
+                "When you cancel, access continues until the end of the current paid period. Deleting your account removes your saved chats and " +
+                "account data; cancel any active subscription on our website first so it does not renew. For billing or refund questions, contact ",
+        )
+        mail(it)
+        append(".")
+    },
     h("Availability"),
     p(
-        "The service is free and provided as is, without any guarantee that it will be available, accurate or fit for a " +
+        "The service is provided as is, without any guarantee that it will be available, accurate or fit for a " +
             "particular purpose. We may change, limit or end it at any time.",
     ),
     h("Suspension"),

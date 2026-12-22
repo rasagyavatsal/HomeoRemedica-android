@@ -82,6 +82,8 @@ class ChatViewModel(
     initialMode: ChatMode = ChatMode.Fast,
     private val onModeChange: (ChatMode) -> Unit = {},
     private val pendingStore: PendingAnswerStore = NoOpPendingAnswerStore,
+    private val authToken: (suspend () -> String?)? = null,
+    private val onAnswerSettled: () -> Unit = {},
 ) : ViewModel(), Workspace {
     private val _state = MutableStateFlow(ChatState(newId(), mode = initialMode))
     val state: StateFlow<ChatState> = _state.asStateFlow()
@@ -299,11 +301,13 @@ class ChatViewModel(
     /** Stream the answer to [question] into the last message. */
     private suspend fun answer(question: ChatRequest, current: () -> Boolean) {
         try {
+            val token = authToken?.invoke()
             val response = api.sendMessage(
                 question.message,
                 question.history,
                 question.summary,
                 question.mode,
+                token = token,
                 onProgress = { stage -> if (current()) updateAnswer { it.copy(progress = stage) } },
                 onSources = { sources -> if (current()) updateAnswer { it.copy(sources = sources) } },
                 onText = { piece -> if (current()) updateAnswer { it.copy(content = it.content + piece) } },
@@ -315,11 +319,14 @@ class ChatViewModel(
                 Message(it.id, Role.Assistant, response.answer, response.sources)
             }
             save()
+            onAnswerSettled()
         } catch (failure: ApiException) {
             if (!current()) return
             request = null
-            updateAnswer { it.copy(status = MessageStatus.Error, error = failure.message ?: GENERIC_ERROR) }
+            val retryable = failure.status != 402 && failure.status != 401 && failure.status != 403
+            updateAnswer { it.copy(status = MessageStatus.Error, error = failure.message ?: GENERIC_ERROR, retryable = retryable) }
             persistPendingNow(_state.value)
+            if (failure.status == 402) onAnswerSettled()
         }
     }
 

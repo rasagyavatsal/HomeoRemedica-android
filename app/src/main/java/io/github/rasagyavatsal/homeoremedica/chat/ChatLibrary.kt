@@ -35,6 +35,8 @@ data class Message(
     /** Null once an answer is complete. */
     val status: MessageStatus? = null,
     val error: String? = null,
+    /** False when retrying the same request cannot succeed (for example, monthly limit reached). */
+    val retryable: Boolean = true,
     /** Transient server progress stage shown while waiting for streamed text. */
     @Transient val progress: String? = null,
 )

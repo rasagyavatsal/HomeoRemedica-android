@@ -121,3 +121,27 @@ data class ChatRatings(val ratings: Map<Long, AnswerRatings>)
 /** `POST /api/account/merge`: move an anonymous guest session's chats and ratings into the signed-in account. */
 @Serializable
 data class MergeAccountRequest(val fromToken: String)
+
+@Serializable
+data class UsageQuota(
+    val fastUsed: Int = 0,
+    /** Null means unlimited fair-use (still guarded by rate limits). */
+    val fastLimit: Int? = null,
+    val deepUsed: Int = 0,
+    val deepLimit: Int = 0,
+    val periodEnd: String = "",
+)
+
+/** `GET /api/billing/status`: the signed-in user's plan and current usage allowance. */
+@Serializable
+data class BillingStatus(
+    val enabled: Boolean = false,
+    val plan: String = "free",
+    val status: String = "none",
+    val cancelAtPeriodEnd: Boolean = false,
+    val currentPeriodStart: String? = null,
+    val currentPeriodEnd: String? = null,
+    val usage: UsageQuota = UsageQuota(),
+    val priceLabel: String = "",
+    val canManage: Boolean = false,
+)

@@ -3,6 +3,7 @@ package io.github.rasagyavatsal.homeoremedica.account
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rasagyavatsal.homeoremedica.api.ApiException
+import io.github.rasagyavatsal.homeoremedica.api.BillingStatus
 import io.github.rasagyavatsal.homeoremedica.chat.AccountLibrary
 import io.github.rasagyavatsal.homeoremedica.chat.ChatLibrary
 import io.github.rasagyavatsal.homeoremedica.chat.LastChat
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -26,6 +28,8 @@ data class AccountState(
     /** Whether this build has accounts; without them chats stay on the device. */
     val available: Boolean,
     val account: Account?,
+    /** Current subscription and usage allowance for a verified account, when billing is enabled. */
+    val billing: BillingStatus? = null,
 )
 
 const val VERIFY_NOTICE = "Verify your email address to sync your chats. The link is in your inbox."
@@ -54,10 +58,12 @@ class AccountViewModel(
     /** The signed-in account's chats. */
     private val remote: (AuthClient) -> AccountLibrary,
     private val lastChat: LastChat,
+    private val loadBilling: (suspend (AuthClient) -> BillingStatus?)? = null,
 ) : ViewModel() {
-    val state: StateFlow<AccountState> = (auth?.account ?: MutableStateFlow(null))
-        .map { AccountState(auth != null, it) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, AccountState(auth != null, auth?.account?.value))
+    private val _billing = MutableStateFlow<BillingStatus?>(null)
+    val state: StateFlow<AccountState> = combine(auth?.account ?: MutableStateFlow(null), _billing) { account, billing ->
+        AccountState(auth != null, account, billing)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, AccountState(auth != null, auth?.account?.value))
 
     init {
         if (auth == null) {
@@ -122,6 +128,29 @@ class AccountViewModel(
                     if (unverified != null) workspace.notify(VERIFY_NOTICE)
                 }
             }
+            // Refresh subscription and monthly allowance whenever a verified user signs in.
+            viewModelScope.launch {
+                state.map { it.account?.takeIf { account -> !account.anonymous && account.verified }?.uid }.distinctUntilChanged().collect { uid ->
+                    if (uid == null) _billing.value = null else refreshBilling()
+                }
+            }
+        }
+    }
+
+    /** Load the signed-in user's plan and remaining usage allowance. */
+    fun refreshBilling() {
+        val auth = auth ?: return
+        val loader = loadBilling ?: return
+        val current = state.value.account ?: return
+        if (current.anonymous || !current.verified) {
+            _billing.value = null
+            return
+        }
+        viewModelScope.launch {
+            val loaded = loader(auth)
+            if (state.value.account?.uid == current.uid && loaded != null) {
+                _billing.value = loaded
+            }
         }
     }
 
@@ -147,7 +176,11 @@ class AccountViewModel(
     fun refresh() {
         val auth = auth ?: return
         val current = state.value.account ?: return
-        if (current.anonymous || current.verified) return
+        if (current.anonymous) return
+        if (current.verified) {
+            refreshBilling()
+            return
+        }
         viewModelScope.launch {
             try {
                 auth.refresh()

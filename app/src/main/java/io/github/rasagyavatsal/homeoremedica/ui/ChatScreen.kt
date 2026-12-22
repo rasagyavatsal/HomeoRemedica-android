@@ -386,7 +386,7 @@ private fun Conversation(
                     Reply(
                         question,
                         message,
-                        onRetry = onRetry.takeIf { index == state.messages.lastIndex },
+                        onRetry = onRetry.takeIf { index == state.messages.lastIndex && message.retryable },
                         modifier = itemModifier.rise(message.id),
                         ratings = state.ratings[message.id],
                         onRate = if (state.canRate) ({ rating -> onRate(message.id, null, rating) }) else null,

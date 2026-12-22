@@ -68,6 +68,7 @@ import androidx.compose.ui.window.DialogProperties
 import io.github.rasagyavatsal.homeoremedica.BuildConfig
 import io.github.rasagyavatsal.homeoremedica.account.Account
 import io.github.rasagyavatsal.homeoremedica.api.ApiException
+import io.github.rasagyavatsal.homeoremedica.api.BillingStatus
 import kotlinx.coroutines.launch
 
 /**
@@ -82,6 +83,7 @@ fun AccountControls(
     onSignOut: () -> Unit,
     /** Asks first, in [DeleteAccountDialog]. */
     onDeleteAccount: () -> Unit,
+    billing: BillingStatus? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     if (account == null || account.anonymous) {
@@ -100,6 +102,7 @@ fun AccountControls(
         avatar = { Text(label.take(1).uppercase(), style = MaterialTheme.typography.titleMediumEmphasized) },
         avatarColor = colors.primaryContainer,
         avatarContent = colors.onPrimaryContainer,
+        billing = billing?.takeIf { it.enabled && account.verified },
         actions = listOfNotNull(
             if (!account.verified) AccountAction(Icons.Mail, "Resend verification email", onClick = onResendVerification) else null,
             AccountAction(Icons.SignOut, "Sign out", onClick = onSignOut),
@@ -121,6 +124,11 @@ fun DeleteAccountDialog(onDelete: suspend () -> Unit, onClose: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("This permanently deletes the account and every chat saved to it. It cannot be undone.")
+                Text(
+                    "If you have an active subscription, cancel it on our website first so it does not renew.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 error?.let { FormMessage(it) }
             }
         },
@@ -167,6 +175,7 @@ private fun AccountMenu(
     avatarColor: Color,
     avatarContent: Color,
     actions: List<AccountAction>,
+    billing: BillingStatus? = null,
 ) {
     val compact = LocalCompact.current
     val openLegal = LocalOpenLegal.current
@@ -200,11 +209,16 @@ private fun AccountMenu(
                 avatarContent = avatarContent,
                 actions = actions,
                 legal = legal,
+                billing = billing,
                 onClose = { open = false },
             )
         } else {
             DropdownMenuPopup(open, { open = false }, Modifier.semantics { paneTitle = "Account" }) {
                 val close = { open = false }
+                if (billing != null) {
+                    PlanSummary(billing, Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                    Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+                }
                 val groups = listOfNotNull(legal, actions.takeIf { it.isNotEmpty() }).size
                 var group = 0
                 MenuGroup(legal, MenuDefaults.groupShape(group++, groups), close)
@@ -231,6 +245,7 @@ private fun SettingsPage(
     avatarContent: Color,
     actions: List<AccountAction>,
     legal: List<AccountAction>,
+    billing: BillingStatus?,
     onClose: () -> Unit,
 ) {
     FullScreenDialog(onClose) { close ->
@@ -277,6 +292,18 @@ private fun SettingsPage(
                             Text(label, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
+                    if (billing != null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SettingsSectionLabel("Plan")
+                            Surface(
+                                shape = MaterialTheme.shapes.extraLarge,
+                                color = colors.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                PlanSummary(billing, Modifier.padding(16.dp))
+                            }
+                        }
+                    }
                     if (actions.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             SettingsSectionLabel("Account")
@@ -295,6 +322,27 @@ private fun SettingsPage(
                 }
             }
         }
+    }
+}
+
+/** Read-only plan and usage readout with plain, unlinked website notice (Play consumption-only safe). */
+@Composable
+private fun PlanSummary(billing: BillingStatus, modifier: Modifier = Modifier) {
+    val planName = if (billing.plan == "pro") "Pro" else "Free"
+    val fastText = if (billing.usage.fastLimit == null) {
+        "Fast: Unlimited"
+    } else {
+        "Fast: ${billing.usage.fastUsed} / ${billing.usage.fastLimit}"
+    }
+    val deepText = "Deep: ${billing.usage.deepUsed} / ${billing.usage.deepLimit}"
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("$planName plan", style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.onSurface)
+        Text("$fastText · $deepText", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "To upgrade or manage your plan, visit our website and sign in with the same account.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

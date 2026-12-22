@@ -496,6 +496,19 @@ class ChatViewModelTest {
         assertNull(pendingStore.saved)
     }
 
+    @Test
+    fun marksQuotaExceededErrorsAsNotRetryable() = runTest {
+        val vm = viewModel()
+        chatResponses += MockResponse().setResponseCode(402)
+            .setHeader("Content-Type", "application/json")
+            .setBody("""{"detail":"Monthly limit reached. Visit our website to upgrade.","code":"quota_exceeded"}""")
+        vm.submit("Deep question?")
+        val last = vm.settled().messages.last()
+        assertEquals(MessageStatus.Error, last.status)
+        assertEquals(false, last.retryable)
+        assertEquals("Monthly limit reached. Visit our website to upgrade.", last.error)
+    }
+
     private class MemoryPendingStore : PendingAnswerStore {
         @Volatile
         var saved: SavedChat? = null

@@ -73,6 +73,11 @@ class MainActivity : ComponentActivity() {
                     initialMode = preferences.mode,
                     onModeChange = { preferences.mode = it },
                     pendingStore = FilePendingAnswerStore(File(noBackupFilesDir, "pending.json")),
+                    authToken = {
+                        val auth = accounts.auth
+                        if (auth?.account?.value != null) runCatching { auth.token() }.getOrNull() else null
+                    },
+                    onAnswerSettled = { accounts.refreshBilling() },
                 )
             }
         }
@@ -95,6 +100,7 @@ class MainActivity : ComponentActivity() {
                         )
                     },
                     lastChat = preferences.lastChat,
+                    loadBilling = { auth -> runCatching { api.billingStatus(auth.token()) }.getOrNull() },
                 )
             }
         }
@@ -159,6 +165,7 @@ class MainActivity : ComponentActivity() {
                         ChatScreen(viewModel) {
                             AccountControls(
                                 account.account,
+                                billing = account.billing,
                                 onSignIn = if (account.available) ({ signingIn = true }) else null,
                                 onResendVerification = accounts::resendVerification,
                                 onSignOut = accounts::signOut,

@@ -55,6 +55,7 @@ class HomeoRemedicaApi(
         history: List<ChatTurn>,
         summary: String? = null,
         mode: ChatMode = ChatMode.Fast,
+        token: String? = null,
         onProgress: (String) -> Unit = {},
         onSources: (List<Citation>) -> Unit = {},
         onText: (String) -> Unit = {},
@@ -63,6 +64,7 @@ class HomeoRemedicaApi(
         val request = Request.Builder()
             .url("$baseUrl/api/chat")
             .header("Accept", "text/event-stream")
+            .apply { if (!token.isNullOrBlank()) header("Authorization", "Bearer $token") }
             .post(body)
             .build()
         return client.newCall(request).await { response ->
@@ -122,6 +124,10 @@ class HomeoRemedicaApi(
 
     /** Delete every chat and then the account itself. */
     suspend fun deleteAccount(token: String) = account(token, "api/account", method = "DELETE") { readEmpty(it) }
+
+    /** The signed-in user's plan and monthly usage allowance. */
+    suspend fun billingStatus(token: String): BillingStatus =
+        account(token, "api/billing/status") { readResponse<BillingStatus>(it) }
 
     private suspend fun <T> account(
         token: String,

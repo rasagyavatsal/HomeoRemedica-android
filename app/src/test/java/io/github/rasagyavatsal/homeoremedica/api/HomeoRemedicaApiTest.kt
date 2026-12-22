@@ -179,6 +179,36 @@ class HomeoRemedicaApiTest {
     }
 
     @Test
+    fun sendsAuthHeaderOnChatWhenProvidedAndReadsBillingStatus() = runTest {
+        server.enqueue(
+            MockResponse().setHeader("Content-Type", "application/json")
+                .setBody("""{"answer":"Hi","corpusVersion":"homeolm-1","model":"m","sources":[],"history":[]}"""),
+        )
+        api.sendMessage("hello", emptyList(), token = "id-token")
+        val chatReq = server.takeRequest()
+        assertEquals("Bearer id-token", chatReq.getHeader("Authorization"))
+
+        server.enqueue(
+            MockResponse().setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"enabled":true,"plan":"free","status":"none","cancelAtPeriodEnd":false,""" +
+                        """"currentPeriodStart":null,"currentPeriodEnd":null,""" +
+                        """"usage":{"fastUsed":3,"fastLimit":15,"deepUsed":1,"deepLimit":2,"periodEnd":"2027-01-01T00:00:00.000Z"},""" +
+                        """"priceLabel":"₹1,000 / month","canManage":false}""",
+                ),
+        )
+        val status = api.billingStatus("id-token")
+        val statusReq = server.takeRequest()
+        assertEquals("/api/billing/status", statusReq.path)
+        assertEquals("Bearer id-token", statusReq.getHeader("Authorization"))
+        assertEquals("free", status.plan)
+        assertEquals(3, status.usage.fastUsed)
+        assertEquals(15, status.usage.fastLimit)
+        assertEquals(1, status.usage.deepUsed)
+        assertEquals(2, status.usage.deepLimit)
+    }
+
+    @Test
     fun readsMultilineAndCrlfEvents() {
         val reader = ServerSentEventReader(Buffer().writeUtf8(": comment\r\n\r\nevent: text\r\ndata: one\r\ndata:two\r\n\r\ndata: last"))
         assertEquals(ServerSentEvent("text", "one\ntwo"), reader.next())

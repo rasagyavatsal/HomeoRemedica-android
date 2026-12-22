@@ -19,7 +19,10 @@ enum class ChatMode(val label: String) {
 
 /** `GET /api/config`: the oldest Android versionCode the server still serves; 0 serves every build. */
 @Serializable
-data class ClientConfig(val minAndroidVersionCode: Long = 0)
+data class ClientConfig(
+    val minAndroidVersionCode: Long = 0,
+    val billingEnabled: Boolean = false,
+)
 
 @Serializable
 data class ChatTurn(val role: Role, val content: String)
