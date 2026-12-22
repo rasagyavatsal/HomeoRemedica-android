@@ -1,1 +1,1 @@
-Ask HomoeoLM-1 questions across five classical homoeopathic reference books.
+Ask HomeoLM-1 questions across five classical homoeopathic reference books.

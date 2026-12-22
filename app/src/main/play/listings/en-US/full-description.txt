@@ -1,4 +1,4 @@
-HomeoRemedica lets qualified homeopathy practitioners ask questions across five classical homoeopathic texts and read structured answers powered by HomoeoLM-1, citing the books directly by name.
+HomeoRemedica lets qualified homeopathy practitioners ask questions across five classical homoeopathic texts and read structured answers powered by HomeoLM-1, citing the books directly by name.
 
 The five classical books:
 - Allen's Keynotes and Characteristics (H. C. Allen)
@@ -10,7 +10,7 @@ The five classical books:
 How it works:
 1) Ask about a remedy, symptom, modality, or case in plain language
 2) Choose Fast for quick lookups or Deep for multi-step differential analysis across the books
-3) HomoeoLM-1 queries the classical books and writes a structured answer citing them directly
+3) HomeoLM-1 queries the classical books and writes a structured answer citing them directly
 
 Key features:
 - Fast and Deep answer modes built into the composer

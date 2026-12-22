@@ -11,7 +11,7 @@ const val FAIL_ONCE = "[fail once]"
 /** Questions each client may ask a minute. */
 const val CHAT_LIMIT = 5
 
-/** Text present in every scripted HomoeoLM-1 answer. */
+/** Text present in every scripted HomeoLM-1 answer. */
 const val ANSWER = "Kent's Repertory lists irritability under Nux vomica"
 
 /** How long a test waits for the app or the server before failing. */

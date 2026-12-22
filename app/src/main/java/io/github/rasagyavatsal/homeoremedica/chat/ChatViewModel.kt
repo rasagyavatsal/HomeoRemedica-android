@@ -63,7 +63,7 @@ data class ChatState(
     val ratings: Map<Long, AnswerRatings> = emptyMap(),
     /** Whether answers can be rated, which needs a verified account. */
     val canRate: Boolean = false,
-    /** Selected HomoeoLM-1 answer mode. */
+    /** Selected HomeoLM-1 answer mode. */
     val mode: ChatMode = ChatMode.Fast,
 ) {
     /** Whether the last answer is still streaming. */

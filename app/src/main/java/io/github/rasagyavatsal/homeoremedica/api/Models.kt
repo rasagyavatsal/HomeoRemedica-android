@@ -42,7 +42,7 @@ data class ChatRequest(
     val history: List<ChatTurn>,
     /** What the server condensed the chat's earlier turns into. */
     val summary: String? = null,
-    /** Retrieval depth for HomoeoLM-1: fast unified refinement or deep multi-round verification. */
+    /** Retrieval depth for HomeoLM-1: fast unified refinement or deep multi-round verification. */
     val mode: ChatMode = ChatMode.Fast,
 )
 

@@ -592,7 +592,7 @@ private fun ComposerArea(
 }
 
 /**
- * Switches HomoeoLM-1 between Fast and Deep as a Material 3 Expressive connected button group: corners morph on press
+ * Switches HomeoLM-1 between Fast and Deep as a Material 3 Expressive connected button group: corners morph on press
  * and selection, and the active option turns fully round with a checkmark.
  */
 @Composable
@@ -664,7 +664,7 @@ private fun ModeToggle(
     }
 }
 
-private const val MODEL_NAME = "HomoeoLM-1"
+private const val MODEL_NAME = "HomeoLM-1"
 
 /** Shows the active model under the chat title. */
 @Composable

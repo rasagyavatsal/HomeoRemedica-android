@@ -30,7 +30,7 @@ data class Message(
     val id: Long,
     val role: Role,
     val content: String,
-    /** Legacy field kept for saved chats; HomoeoLM-1 returns an empty list. */
+    /** Legacy field kept for saved chats; HomeoLM-1 returns an empty list. */
     val sources: List<Citation>? = null,
     /** Null once an answer is complete. */
     val status: MessageStatus? = null,
