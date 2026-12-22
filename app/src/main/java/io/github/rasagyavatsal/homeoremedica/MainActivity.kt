@@ -26,6 +26,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rasagyavatsal.homeoremedica.account.AccountViewModel
 import io.github.rasagyavatsal.homeoremedica.account.FirebaseAuthClient
+import io.github.rasagyavatsal.homeoremedica.account.SignInPrompt
+import io.github.rasagyavatsal.homeoremedica.account.resolveSignInPrompt
 import io.github.rasagyavatsal.homeoremedica.api.HomeoRemedicaApi
 import io.github.rasagyavatsal.homeoremedica.chat.AccountLibrary
 import io.github.rasagyavatsal.homeoremedica.chat.ChatViewModel
@@ -155,16 +157,23 @@ class MainActivity : ComponentActivity() {
                     if (updateRequired == true) updater.start(orListing = false)
                 }
             }
-            // Mark the initial sign-in prompt handled when accounts are unavailable or already signed in,
-            // so signing out later does not unexpectedly reopen the dialog.
-            LaunchedEffect(launching, updateRequired, account.available, account.account?.uid, account.account?.anonymous) {
-                if (!launching && updateRequired != true && !signInPrompted) {
-                    if (!account.available || (account.account != null && !account.account!!.anonymous)) {
-                        signInPrompted = true
-                    }
+            // Latch the initial sign-in prompt into signingIn immediately so AuthDialog stays composed
+            // while sign-up finishes sending the verification email (instead of disappearing mid-coroutine
+            // as soon as createUserWithEmailAndPassword emits a non-null account).
+            val readyForSignIn = !launching && updateRequired != true
+            LaunchedEffect(readyForSignIn, account.available, account.account?.uid, account.account?.anonymous) {
+                if (readyForSignIn && !signInPrompted) {
+                    val next = resolveSignInPrompt(
+                        SignInPrompt(open = signingIn, prompted = signInPrompted),
+                        ready = true,
+                        available = account.available,
+                        account = account.account,
+                    )
+                    signInPrompted = next.prompted
+                    signingIn = next.open
                 }
             }
-            val autoSignIn = !launching && updateRequired != true && !signInPrompted &&
+            val autoSignIn = readyForSignIn && !signInPrompted &&
                 account.available && (account.account == null || account.account?.anonymous == true)
             val showSignIn = (signingIn || autoSignIn) && auth != null
             // A verification made from the link in the email shows when the app comes back.

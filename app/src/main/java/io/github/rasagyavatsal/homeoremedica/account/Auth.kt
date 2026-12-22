@@ -80,6 +80,20 @@ private val AUTH_MESSAGES = mapOf(
 // Closing the Google sheet is a choice, not a failure.
 const val CANCELLED = "CANCELLED"
 
+/** Tracks the initial launch sign-in prompt so AuthDialog latches open and stays mounted during sign-up. */
+data class SignInPrompt(val open: Boolean = false, val prompted: Boolean = false)
+
+fun resolveSignInPrompt(
+    current: SignInPrompt,
+    ready: Boolean,
+    available: Boolean,
+    account: Account?,
+): SignInPrompt {
+    if (!ready || current.prompted) return current
+    val shouldOpen = available && (account == null || account.anonymous)
+    return SignInPrompt(open = current.open || shouldOpen, prompted = true)
+}
+
 /** A message for a failed sign-in with Firebase's error [code], or null when there is nothing to report. */
 fun authErrorMessage(code: String?): String? =
     if (code == CANCELLED) null else AUTH_MESSAGES[code] ?: SIGN_IN_FAILED

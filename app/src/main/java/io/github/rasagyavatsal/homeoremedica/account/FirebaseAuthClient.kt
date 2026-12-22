@@ -96,7 +96,12 @@ class FirebaseAuthClient private constructor(
             auth.createUserWithEmailAndPassword(email, password).await().user
         }
         // The account exists either way; a link that fails to send can be sent again from the menu.
-        runCatching { user?.sendEmailVerification()?.await() }
+        try {
+            user?.sendEmailVerification()?.await()
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (_: Exception) {
+        }
         current.value = auth.currentUser?.toAccount()
         Unit
     }
