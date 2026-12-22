@@ -201,7 +201,7 @@ private val Terms = listOf(
     h("Plans and billing"),
     p(
         "HomeoRemedica offers a Free plan (15 Fast questions and 2 Deep analyses per calendar month) and a Pro monthly subscription " +
-            "at ₹1,000 per month (unlimited fair-use Fast questions and 60 Deep analyses per billing period). Paid subscriptions are " +
+            "at ₹999 per month (unlimited fair-use Fast questions and 60 Deep analyses per billing period). Paid subscriptions are " +
             "purchased and managed on our website through Dodo Payments, which acts as Merchant of Record and handles taxes, invoices " +
             "and payment processing.",
     ),

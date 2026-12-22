@@ -194,7 +194,7 @@ class HomeoRemedicaApiTest {
                     """{"enabled":true,"plan":"free","status":"none","cancelAtPeriodEnd":false,""" +
                         """"currentPeriodStart":null,"currentPeriodEnd":null,""" +
                         """"usage":{"fastUsed":3,"fastLimit":15,"deepUsed":1,"deepLimit":2,"periodEnd":"2027-01-01T00:00:00.000Z"},""" +
-                        """"priceLabel":"₹1,000 / month","canManage":false}""",
+                        """"priceLabel":"₹999 / month","canManage":false}""",
                 ),
         )
         val status = api.billingStatus("id-token")
