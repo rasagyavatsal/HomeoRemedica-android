@@ -82,9 +82,10 @@ class HomeoRemedicaApi(
     }
 
     /** Wake the Memory Model instance before the user submits a question; failures are ignored. */
-    suspend fun warmup() {
+    suspend fun warmup(token: String? = null) {
         val request = Request.Builder()
             .url("$baseUrl/api/warmup")
+            .apply { if (token != null) header("Authorization", "Bearer $token") }
             .post("{}".toRequestBody(JSON))
             .build()
         try {

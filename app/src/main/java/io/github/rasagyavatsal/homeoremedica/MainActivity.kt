@@ -5,6 +5,7 @@ import io.github.rasagyavatsal.homeoremedica.ui.theme.rememberThemeFade
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -12,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -179,8 +181,25 @@ class MainActivity : ComponentActivity() {
             // A verification made from the link in the email shows when the app comes back.
             LifecycleResumeEffect(Unit) {
                 accounts.refresh()
-                val warmup = scope.launch { api.warmup() }
-                onPauseOrDispose { warmup.cancel() }
+                onPauseOrDispose {}
+            }
+            var lastWarmupAt by remember { mutableLongStateOf(0L) }
+            val warmOnComposerFocus = {
+                val current = account.account
+                val now = SystemClock.elapsedRealtime()
+                if (auth != null && current != null && !current.anonymous && current.verified &&
+                    (lastWarmupAt == 0L || now - lastWarmupAt >= 30_000L)
+                ) {
+                    lastWarmupAt = now
+                    scope.launch {
+                        val token = runCatching { auth.token() }.getOrNull()
+                        if (token == null) {
+                            lastWarmupAt = 0L
+                        } else {
+                            api.warmup(token)
+                        }
+                    }
+                }
             }
             CompositionLocalProvider(LocalThemeControl provides control, LocalThemeFade provides fade, LocalOpenLegal provides { legal = it }, LocalLaunching provides covered) {
                 HomeoRemedicaTheme(dark) {
@@ -188,6 +207,7 @@ class MainActivity : ComponentActivity() {
                         ChatScreen(
                             viewModel,
                             onSignIn = if (account.available) ({ signingIn = true }) else null,
+                            onComposerFocus = warmOnComposerFocus,
                         ) {
                             AccountControls(
                                 account.account,

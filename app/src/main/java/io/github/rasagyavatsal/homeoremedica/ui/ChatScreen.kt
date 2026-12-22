@@ -87,6 +87,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -137,6 +138,7 @@ private val ColumnWidth = 760.dp
 fun ChatScreen(
     viewModel: ChatViewModel,
     onSignIn: (() -> Unit)? = null,
+    onComposerFocus: () -> Unit = {},
     footer: (@Composable () -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -155,6 +157,7 @@ fun ChatScreen(
         onRate = viewModel::rate,
         onNote = viewModel::note,
         onSignIn = onSignIn,
+        onComposerFocus = onComposerFocus,
         footer = footer,
     )
 }
@@ -177,6 +180,7 @@ fun ChatScreen(
     onRate: (messageId: Long, source: Int?, rating: Rating?) -> Unit = { _, _, _ -> },
     onNote: (messageId: Long, reasons: List<FeedbackReason>?, comment: String?, onSaved: (Boolean) -> Unit) -> Unit = { _, _, _, _ -> },
     onSignIn: (() -> Unit)? = null,
+    onComposerFocus: () -> Unit = {},
     footer: (@Composable () -> Unit)? = null,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
@@ -260,6 +264,7 @@ fun ChatScreen(
                             onModeChange = onModeChange,
                             onSubmit = { submit(state.draft) },
                             onStop = onStop,
+                            onComposerFocus = onComposerFocus,
                             onHeightChange = { composerHeight = it },
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
@@ -571,6 +576,7 @@ private fun ComposerArea(
     onModeChange: (ChatMode) -> Unit,
     onSubmit: () -> Unit,
     onStop: () -> Unit,
+    onComposerFocus: () -> Unit,
     onHeightChange: (Int) -> Unit,
     modifier: Modifier,
 ) {
@@ -593,7 +599,7 @@ private fun ComposerArea(
                     .padding(top = if (short) 4.dp else 12.dp, bottom = if (short) 6.dp else if (wide) 16.dp else 12.dp),
             ) {
                 Box(if (state.messages.isEmpty()) Modifier.rise(welcome, TAGLINE_MILLIS) else Modifier) {
-                    Composer(state, short, onDraftChange, onModeChange, onSubmit, onStop)
+                    Composer(state, short, onDraftChange, onModeChange, onSubmit, onStop, onComposerFocus)
                 }
             }
         }
@@ -700,6 +706,7 @@ private fun Composer(
     onModeChange: (ChatMode) -> Unit,
     onSubmit: () -> Unit,
     onStop: () -> Unit,
+    onComposerFocus: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val compact = LocalCompact.current
@@ -717,6 +724,7 @@ private fun Composer(
                     .fillMaxWidth()
                     .heightIn(max = if (short) 96.dp else 200.dp)
                     .padding(start = 18.dp, end = 18.dp, top = if (short) 10.dp else 14.dp, bottom = 6.dp)
+                    .onFocusChanged { if (it.isFocused) onComposerFocus() }
                     .onPreviewKeyEvent { event ->
                         // Enter sends; Shift+Enter adds a line.
                         val enter = event.key == Key.Enter || event.key == Key.NumPadEnter

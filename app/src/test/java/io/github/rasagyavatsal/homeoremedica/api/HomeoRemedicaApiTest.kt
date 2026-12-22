@@ -152,15 +152,17 @@ class HomeoRemedicaApiTest {
     }
 
     @Test
-    fun postsWarmupAndIgnoresFailures() = runTest {
+    fun postsWarmupWithOptionalBearerAndIgnoresFailures() = runTest {
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"status":"ok","warmed":true}"""))
-        api.warmup()
+        api.warmup("id-token-1")
         val request = server.takeRequest()
         assertEquals("POST", request.method)
         assertEquals("/api/warmup", request.path)
+        assertEquals("Bearer id-token-1", request.getHeader("Authorization"))
 
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
         api.warmup()
+        assertNull(server.takeRequest().getHeader("Authorization"))
     }
 
     @Test
