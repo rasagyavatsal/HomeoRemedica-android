@@ -539,7 +539,31 @@ class ChatViewModelTest {
         val last = vm.settled().messages.last()
         assertEquals(MessageStatus.Error, last.status)
         assertEquals(false, last.retryable)
+        assertEquals(402, last.errorStatus)
         assertEquals("Monthly limit reached. Visit our website to upgrade.", last.error)
+    }
+
+    @Test
+    fun marksAuthErrorsAsNotRetryableAndPreservesStatus() = runTest {
+        val vm = viewModel()
+        chatResponses += MockResponse().setResponseCode(401)
+            .setHeader("Content-Type", "application/json")
+            .setBody("""{"detail":"Please sign in to ask questions."}""")
+        vm.submit("Signed-out question?")
+        val unauthorized = vm.settled().messages.last()
+        assertEquals(MessageStatus.Error, unauthorized.status)
+        assertEquals(false, unauthorized.retryable)
+        assertEquals(401, unauthorized.errorStatus)
+
+        vm.newChat()
+        chatResponses += MockResponse().setResponseCode(403)
+            .setHeader("Content-Type", "application/json")
+            .setBody("""{"detail":"Sign in with Google or a verified email address to ask questions."}""")
+        vm.submit("Unverified question?")
+        val forbidden = vm.settled().messages.last()
+        assertEquals(MessageStatus.Error, forbidden.status)
+        assertEquals(false, forbidden.retryable)
+        assertEquals(403, forbidden.errorStatus)
     }
 
     private class MemoryPendingStore : PendingAnswerStore {

@@ -324,7 +324,7 @@ class ChatViewModel(
             if (!current()) return
             request = null
             val retryable = failure.status != 402 && failure.status != 401 && failure.status != 403
-            updateAnswer { it.copy(status = MessageStatus.Error, error = failure.message ?: GENERIC_ERROR, retryable = retryable) }
+            updateAnswer { it.copy(status = MessageStatus.Error, error = failure.message ?: GENERIC_ERROR, retryable = retryable, errorStatus = failure.status) }
             persistPendingNow(_state.value)
             if (failure.status == 402) onAnswerSettled()
         }

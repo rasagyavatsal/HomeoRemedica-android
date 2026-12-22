@@ -78,8 +78,8 @@ import kotlinx.coroutines.launch
 private val MediumButton = ButtonDefaults.MediumContainerHeight
 
 private enum class Mode(val title: String, val lead: String) {
-    SignIn("Sign in", "Keep your chats on every device you use."),
-    SignUp("Create an account", "Keep your chats and ratings on every device you use."),
+    SignIn("Sign in", "Sign in with Google or a verified email address to ask questions and sync your chats."),
+    SignUp("Create an account", "Create an account to ask questions and sync your chats."),
     Reset("Reset your password", "We’ll email you a link to choose a new one."),
 }
 

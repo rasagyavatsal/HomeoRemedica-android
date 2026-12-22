@@ -134,7 +134,11 @@ private val ColumnWidth = 760.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatScreen(viewModel: ChatViewModel, footer: (@Composable () -> Unit)? = null) {
+fun ChatScreen(
+    viewModel: ChatViewModel,
+    onSignIn: (() -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     ChatScreen(
         state = state,
@@ -150,6 +154,7 @@ fun ChatScreen(viewModel: ChatViewModel, footer: (@Composable () -> Unit)? = nul
         onDismissNotice = viewModel::dismissNotice,
         onRate = viewModel::rate,
         onNote = viewModel::note,
+        onSignIn = onSignIn,
         footer = footer,
     )
 }
@@ -171,6 +176,7 @@ fun ChatScreen(
     /** Rates an answer, or one of its legacy sources by number. */
     onRate: (messageId: Long, source: Int?, rating: Rating?) -> Unit = { _, _, _ -> },
     onNote: (messageId: Long, reasons: List<FeedbackReason>?, comment: String?, onSaved: (Boolean) -> Unit) -> Unit = { _, _, _, _ -> },
+    onSignIn: (() -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
@@ -244,7 +250,7 @@ fun ChatScreen(
                             // Each new chat picks its greeting afresh.
                             key(state.id) { Welcome(composerSpace) }
                         } else {
-                            key(state.id) { Conversation(state, wide, composerSpace, onRetry, onRate, onNote) }
+                            key(state.id) { Conversation(state, wide, composerSpace, onRetry, onRate, onNote, onSignIn) }
                         }
                         ComposerArea(
                             state = state,
@@ -357,6 +363,7 @@ private fun Conversation(
     onRetry: () -> Unit,
     onRate: (messageId: Long, source: Int?, rating: Rating?) -> Unit,
     onNote: (messageId: Long, reasons: List<FeedbackReason>?, comment: String?, onSaved: (Boolean) -> Unit) -> Unit,
+    onSignIn: (() -> Unit)?,
 ) {
     val listState = rememberLazyListState()
     val latestQuestion = state.messages.indexOfLast { it.role == Role.User }
@@ -387,6 +394,7 @@ private fun Conversation(
                         question,
                         message,
                         onRetry = onRetry.takeIf { index == state.messages.lastIndex && message.retryable },
+                        onSignIn = onSignIn.takeIf { message.errorStatus == 401 || message.errorStatus == 403 },
                         modifier = itemModifier.rise(message.id),
                         ratings = state.ratings[message.id],
                         onRate = if (state.canRate) ({ rating -> onRate(message.id, null, rating) }) else null,
@@ -474,6 +482,7 @@ private fun Reply(
     question: String,
     message: Message,
     onRetry: (() -> Unit)?,
+    onSignIn: (() -> Unit)?,
     modifier: Modifier,
     ratings: AnswerRatings?,
     /** Rates the answer; it cannot be rated without this. */
@@ -498,7 +507,7 @@ private fun Reply(
         label = "reply",
     ) { shown ->
         when (shown) {
-            ReplyPhase.Error -> ReplyError(message.error.orEmpty(), onRetry, Modifier.fillMaxWidth())
+            ReplyPhase.Error -> ReplyError(message.error.orEmpty(), onRetry, onSignIn, Modifier.fillMaxWidth())
             ReplyPhase.Waiting -> Progress(message.progress ?: "Thinking…", Modifier.fillMaxWidth())
             ReplyPhase.Content -> Column(Modifier.fillMaxWidth()) {
                 val note = @Composable {
@@ -812,9 +821,9 @@ private fun StopButton(onClick: () -> Unit) {
     }
 }
 
-/** A failed answer in an error container, with a way to ask again when it is the last one. */
+/** A failed answer in an error container, with a way to sign in or ask again when appropriate. */
 @Composable
-private fun ReplyError(message: String, onRetry: (() -> Unit)?, modifier: Modifier) {
+private fun ReplyError(message: String, onRetry: (() -> Unit)?, onSignIn: (() -> Unit)?, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive },
@@ -829,7 +838,11 @@ private fun ReplyError(message: String, onRetry: (() -> Unit)?, modifier: Modifi
         ) {
             Icon(Icons.Alert, contentDescription = null, Modifier.size(20.dp))
             Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            if (onRetry != null) {
+            if (onSignIn != null) {
+                TextButton(onSignIn, shapes = ButtonDefaults.shapes(), colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer)) {
+                    Text("Sign in")
+                }
+            } else if (onRetry != null) {
                 TextButton(onRetry, shapes = ButtonDefaults.shapes(), colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer)) {
                     Icon(Icons.Retry, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
                     Text("Try again", Modifier.padding(start = ButtonDefaults.IconSpacing))

@@ -37,6 +37,8 @@ data class Message(
     val error: String? = null,
     /** False when retrying the same request cannot succeed (for example, monthly limit reached). */
     val retryable: Boolean = true,
+    /** HTTP status code for an error reply, when returned by the server. */
+    val errorStatus: Int? = null,
     /** Transient server progress stage shown while waiting for streamed text. */
     @Transient val progress: String? = null,
 )

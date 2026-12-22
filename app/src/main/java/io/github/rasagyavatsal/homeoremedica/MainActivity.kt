@@ -140,10 +140,12 @@ class MainActivity : ComponentActivity() {
             var legal by rememberSaveable { mutableStateOf<LegalPageName?>(null) }
             var notice by remember { mutableStateOf(!preferences.noticeAcknowledged) }
             var signingIn by rememberSaveable { mutableStateOf(false) }
+            var signInPrompted by rememberSaveable { mutableStateOf(false) }
             var deleting by rememberSaveable { mutableStateOf(false) }
             var launching by rememberSaveable { mutableStateOf(true) }
             var covered by rememberSaveable { mutableStateOf(true) }
             val account by accounts.state.collectAsStateWithLifecycle()
+            val auth = accounts.auth
             // Asked once a launch; a build the server no longer serves is blocked until it is updated.
             var updateRequired by rememberSaveable { mutableStateOf<Boolean?>(null) }
             val scope = rememberCoroutineScope()
@@ -153,6 +155,18 @@ class MainActivity : ComponentActivity() {
                     if (updateRequired == true) updater.start(orListing = false)
                 }
             }
+            // Mark the initial sign-in prompt handled when accounts are unavailable or already signed in,
+            // so signing out later does not unexpectedly reopen the dialog.
+            LaunchedEffect(launching, updateRequired, account.available, account.account?.uid, account.account?.anonymous) {
+                if (!launching && updateRequired != true && !signInPrompted) {
+                    if (!account.available || (account.account != null && !account.account!!.anonymous)) {
+                        signInPrompted = true
+                    }
+                }
+            }
+            val autoSignIn = !launching && updateRequired != true && !signInPrompted &&
+                account.available && (account.account == null || account.account?.anonymous == true)
+            val showSignIn = (signingIn || autoSignIn) && auth != null
             // A verification made from the link in the email shows when the app comes back.
             LifecycleResumeEffect(Unit) {
                 accounts.refresh()
@@ -162,7 +176,10 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalThemeControl provides control, LocalThemeFade provides fade, LocalOpenLegal provides { legal = it }, LocalLaunching provides covered) {
                 HomeoRemedicaTheme(dark) {
                     AppFrame {
-                        ChatScreen(viewModel) {
+                        ChatScreen(
+                            viewModel,
+                            onSignIn = if (account.available) ({ signingIn = true }) else null,
+                        ) {
                             AccountControls(
                                 account.account,
                                 billing = account.billing,
@@ -172,8 +189,12 @@ class MainActivity : ComponentActivity() {
                                 onDeleteAccount = { deleting = true },
                             )
                         }
-                        val auth = accounts.auth
-                        if (signingIn && auth != null) AuthDialog(auth) { signingIn = false }
+                        if (showSignIn) {
+                            AuthDialog(auth) {
+                                signInPrompted = true
+                                signingIn = false
+                            }
+                        }
                         if (deleting && account.account != null && !account.account!!.anonymous) {
                             DeleteAccountDialog(
                                 onDelete = {
@@ -183,8 +204,8 @@ class MainActivity : ComponentActivity() {
                                 onClose = { deleting = false },
                             )
                         }
-                        // The notice waits for the name to finish writing out.
-                        if (notice && !launching && updateRequired != true) {
+                        // The sign-in screen appears first for new signed-out users; the notice waits for it.
+                        if (notice && !launching && updateRequired != true && !showSignIn) {
                             PractitionerNotice {
                                 preferences.acknowledgeNotice()
                                 notice = false
