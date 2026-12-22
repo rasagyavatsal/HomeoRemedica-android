@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.15.0](https://github.com/rasagyavatsal/homeoremedica-android/compare/v3.14.0...v3.15.0) (2026-12-22)
+
+
+### Features
+
+* **auth:** open sign-in first and add inline sign-in button on auth errors ([d57a2ea](https://github.com/rasagyavatsal/homeoremedica-android/commit/d57a2ea1cb34e50037c66d0a43163baec59a2b9e))
+* **billing:** show plan usage and plain website upgrade notice ([ab24a2a](https://github.com/rasagyavatsal/homeoremedica-android/commit/ab24a2ab5cd787420a852be809d37d729783ce21))
+
+
+### Bug Fixes
+
+* **auth:** latch auto-opened sign-in dialog so signup sends verification email ([686bf93](https://github.com/rasagyavatsal/homeoremedica-android/commit/686bf93d29f1f0b23ea2cb72e7db867705a417f8))
+* **billing:** refresh usage after mid-stream stop and show cancellation end date ([908c7e9](https://github.com/rasagyavatsal/homeoremedica-android/commit/908c7e9fbd9d2fbb4c022eabb2358322d8330da3))
+* **report:** use vatsalrasagya1@gmail.com for answer reports ([4cb4b7b](https://github.com/rasagyavatsal/homeoremedica-android/commit/4cb4b7bee07a5c829b71e32956cb521363b14239))
+
 ## [3.14.0](https://github.com/rasagyavatsal/homeoremedica-android/compare/v3.13.0...v3.14.0) (2026-12-21)
 
 
