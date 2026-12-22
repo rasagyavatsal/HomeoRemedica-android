@@ -347,7 +347,7 @@ private fun PlanSummary(billing: BillingStatus, modifier: Modifier = Modifier) {
             Text("Ends $endsDate", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(
-            "To upgrade or manage your plan, visit our website and sign in with the same account.",
+            "To upgrade or manage your plan, visit homeoremedica.com and sign in with the same account.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
