@@ -108,7 +108,7 @@ private fun Modifier.bleed(inset: Dp) = layout { measurable, constraints ->
 /** How far the conversation's items sit from the screen's sides, which a row that scrolls sideways reaches past. */
 val LocalGutter = compositionLocalOf { 16.dp }
 
-private const val REPORT_EMAIL = "rasagyavatsal@outlook.com"
+private const val REPORT_EMAIL = "vatsalrasagya1@gmail.com"
 
 /** Play requires a way to report AI answers: this drafts an email with the exchange, or shares it without an email app. */
 private fun report(context: Context, question: String, answer: String) {
