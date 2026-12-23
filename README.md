@@ -1,9 +1,8 @@
-# HomeoRemedica for Android
+# HomeoRemedica for Android (Archived)
 
-Native Kotlin and Jetpack Compose client for [HomeoRemedica](https://github.com/rasagyavatsal/homeoremedica-web):
-the same books and cited answers as the web app, through
-[its API](https://github.com/rasagyavatsal/homeoremedica-server). Historical reference only; not medical
-advice.
+This repository is archived and the Android app has been discontinued. Development continues solely on the web under the new product name **HomoeoLM** at <https://homoeolm.web.app> ([homoeolm-web](https://github.com/rasagyavatsal/homoeolm-web) and [homoeolm-server](https://github.com/rasagyavatsal/homoeolm-server)).
+
+Native Kotlin and Jetpack Compose client for HomeoRemedica. Historical reference only; not medical advice.
 
 ## Build
 
