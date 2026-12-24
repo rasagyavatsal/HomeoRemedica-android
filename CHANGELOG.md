@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.17.0](https://github.com/rasagyavatsal/homeoremedica-android/compare/v3.16.0...v3.17.0) (2026-12-24)
+
+
+### Features
+
+* reframe Android copy and Play listing as educational book reference and personalize greetings ([93eae01](https://github.com/rasagyavatsal/homeoremedica-android/commit/93eae01ec1b8ed59a722182b92390f5ed76370af))
+
 ## [3.16.0](https://github.com/rasagyavatsal/homeoremedica-android/compare/v3.15.0...v3.16.0) (2026-12-22)
 
 
