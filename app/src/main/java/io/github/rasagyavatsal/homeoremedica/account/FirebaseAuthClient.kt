@@ -22,12 +22,14 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import io.github.rasagyavatsal.homeoremedica.BuildConfig
 
 /** Sign-in through the Firebase project the build was configured with. */
@@ -95,12 +97,12 @@ class FirebaseAuthClient private constructor(
         } else {
             auth.createUserWithEmailAndPassword(email, password).await().user
         }
-        // The account exists either way; a link that fails to send can be sent again from the menu.
-        try {
-            user?.sendEmailVerification()?.await()
-        } catch (failure: CancellationException) {
-            throw failure
-        } catch (_: Exception) {
+        // The account exists either way; finish sending the link even if the sign-in screen transitions immediately.
+        withContext(NonCancellable) {
+            try {
+                user?.sendEmailVerification()?.await()
+            } catch (_: Exception) {
+            }
         }
         current.value = auth.currentUser?.toAccount()
         Unit
@@ -153,13 +155,14 @@ class FirebaseAuthClient private constructor(
         Unit
     }
 
-    override suspend fun refresh() = attempt {
-        val user = auth.currentUser
-        if (user == null || user.isEmailVerified) return@attempt
+    override suspend fun refresh(): Boolean = attempt {
+        val user = auth.currentUser ?: return@attempt false
+        if (user.isEmailVerified) return@attempt true
         user.reload().await()
         // Fetch a new ID token before telling anyone: the API calls they start must carry the verified claim.
         if (user.isEmailVerified) user.getIdToken(true).await()
         current.value = auth.currentUser?.toAccount()
+        user.isEmailVerified
     }
 
     override suspend fun resetPassword(email: String) = attempt {

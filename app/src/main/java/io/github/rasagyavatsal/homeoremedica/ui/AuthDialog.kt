@@ -84,7 +84,7 @@ private enum class Mode(val title: String, val lead: String) {
 }
 
 @Composable
-fun AuthDialog(auth: AuthClient, onClose: () -> Unit) {
+fun AuthDialog(auth: AuthClient, onClose: (() -> Unit)? = null, notice: String? = null) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
@@ -95,14 +95,14 @@ fun AuthDialog(auth: AuthClient, onClose: () -> Unit) {
     var sent by rememberSaveable { mutableStateOf(false) }
     var working by rememberSaveable { mutableStateOf(false) }
 
-    fun attempt(action: suspend () -> Unit, after: () -> Unit = onClose) {
+    fun attempt(action: suspend () -> Unit, after: (() -> Unit)? = onClose) {
         if (working) return
         working = true
         error = null
         scope.launch {
             try {
                 action()
-                after()
+                after?.invoke()
             } catch (failure: AuthException) {
                 error = failure.message
             } finally {
@@ -136,6 +136,9 @@ fun AuthDialog(auth: AuthClient, onClose: () -> Unit) {
         val motion = MaterialTheme.motionScheme
         val expand = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec())
         val shrink = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())
+        AnimatedVisibility(notice != null && error == null && !sent, enter = expand, exit = shrink) {
+            FormMessage(notice.orEmpty(), success = true)
+        }
         AnimatedVisibility(mode != Mode.Reset && auth.google, enter = expand, exit = shrink) {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 OutlinedButton(
@@ -207,6 +210,133 @@ fun AuthDialog(auth: AuthClient, onClose: () -> Unit) {
         ) { shown -> AuthLinks(shown, ::switchTo) }
 
         AnimatedVisibility(mode != Mode.Reset, enter = expand, exit = shrink) { LegalNote() }
+    }
+}
+
+/** Mandatory full-screen gate shown for email/password accounts until the email address is verified. */
+@Composable
+fun VerifyEmailScreen(
+    email: String?,
+    onCheckVerification: suspend () -> Boolean,
+    onResendVerification: suspend () -> Unit,
+    onSignOut: () -> Unit,
+    onDeleteAccount: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var working by rememberSaveable { mutableStateOf(false) }
+    var status by rememberSaveable { mutableStateOf<String?>(null) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun runAction(block: suspend () -> Unit) {
+        if (working) return
+        working = true
+        error = null
+        status = null
+        scope.launch {
+            try {
+                block()
+            } catch (failure: AuthException) {
+                error = failure.message ?: "Please try again."
+            } finally {
+                working = false
+            }
+        }
+    }
+
+    val compact = LocalCompact.current
+    TaskPage(
+        title = "Verify your email",
+        onClose = null,
+        header = {
+            Column(verticalArrangement = Arrangement.spacedBy(if (compact) 24.dp else 16.dp)) {
+                AuthEmblem(Mode.Reset, if (compact) 96.dp else 64.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Verify your email",
+                        style = if (compact) MaterialTheme.typography.displaySmallEmphasized else MaterialTheme.typography.headlineMediumEmphasized,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        "We sent a verification link to ${email ?: "your email address"}. Open the link to ask questions and sync your chats.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+    ) {
+        val motion = MaterialTheme.motionScheme
+        val expand = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec())
+        val shrink = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            var shownError by remember { mutableStateOf("") }
+            if (error != null) shownError = error.orEmpty()
+            AnimatedVisibility(error != null, enter = expand, exit = shrink) { FormMessage(shownError) }
+            var shownStatus by remember { mutableStateOf("") }
+            if (status != null) shownStatus = status.orEmpty()
+            AnimatedVisibility(status != null, enter = expand, exit = shrink) { FormMessage(shownStatus, success = true) }
+
+            Button(
+                onClick = {
+                    runAction {
+                        val verified = onCheckVerification()
+                        if (!verified) {
+                            status = "Your email address is not verified yet. Open the link in your inbox and try again."
+                        }
+                    }
+                },
+                shapes = ButtonDefaults.shapesFor(MediumButton),
+                modifier = Modifier.fillMaxWidth().heightIn(min = MediumButton),
+                enabled = !working,
+                contentPadding = ButtonDefaults.contentPaddingFor(MediumButton),
+            ) {
+                Text("I verified my email", style = ButtonDefaults.textStyleFor(MediumButton))
+            }
+
+            OutlinedButton(
+                onClick = {
+                    runAction {
+                        onResendVerification()
+                        status = "A new verification link was sent to ${email ?: "your email address"}."
+                    }
+                },
+                shapes = ButtonDefaults.shapesFor(MediumButton),
+                modifier = Modifier.fillMaxWidth().heightIn(min = MediumButton),
+                enabled = !working,
+                contentPadding = ButtonDefaults.contentPaddingFor(MediumButton),
+            ) {
+                Text("Resend verification email", style = ButtonDefaults.textStyleFor(MediumButton))
+            }
+        }
+
+        if (compact) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                TextButton(onSignOut, shapes = ButtonDefaults.shapes(), enabled = !working) { Text("Sign out") }
+                TextButton(
+                    onDeleteAccount,
+                    shapes = ButtonDefaults.shapes(),
+                    enabled = !working,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("Delete account…") }
+            }
+        } else {
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onSignOut, shapes = ButtonDefaults.shapes(), enabled = !working) { Text("Sign out") }
+                TextButton(
+                    onDeleteAccount,
+                    shapes = ButtonDefaults.shapes(),
+                    enabled = !working,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("Delete account…") }
+            }
+        }
+
+        LegalNote()
     }
 }
 

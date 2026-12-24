@@ -19,7 +19,7 @@ class ChatTest {
 
     @Test
     fun showsThePractitionerNoticeOnlyUntilItIsAcknowledged() {
-        app.notice { acknowledge() }
+        app.start()
         app.restart()
         app.chat { seesWelcome() }
         app.notice { isGone() }

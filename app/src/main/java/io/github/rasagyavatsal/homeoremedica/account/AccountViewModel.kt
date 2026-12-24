@@ -7,13 +7,13 @@ import io.github.rasagyavatsal.homeoremedica.api.BillingStatus
 import io.github.rasagyavatsal.homeoremedica.chat.AccountLibrary
 import io.github.rasagyavatsal.homeoremedica.chat.ChatLibrary
 import io.github.rasagyavatsal.homeoremedica.chat.LastChat
-import io.github.rasagyavatsal.homeoremedica.chat.UnverifiedLibrary
 import io.github.rasagyavatsal.homeoremedica.chat.Workspace
 import io.github.rasagyavatsal.homeoremedica.chat.moveIntoAccount
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -31,8 +31,6 @@ data class AccountState(
     /** Current subscription and usage allowance for a verified account, when billing is enabled. */
     val billing: BillingStatus? = null,
 )
-
-const val VERIFY_NOTICE = "Verify your email address to sync your chats. The link is in your inbox."
 
 private sealed interface Session {
     data object Guest : Session
@@ -53,7 +51,7 @@ class AccountViewModel(
     /** Null when this build has no accounts. */
     val auth: AuthClient?,
     private val workspace: Workspace,
-    /** The chats saved on the device. */
+    /** Legacy chats saved on the device, moved into the account once verified. */
     private val local: ChatLibrary,
     /** The signed-in account's chats. */
     private val remote: (AuthClient) -> AccountLibrary,
@@ -61,6 +59,10 @@ class AccountViewModel(
     private val loadBilling: (suspend (AuthClient) -> BillingStatus?)? = null,
 ) : ViewModel() {
     private val _billing = MutableStateFlow<BillingStatus?>(null)
+    private val _gateNotice = MutableStateFlow<String?>(null)
+    /** Short status shown on the sign-in screen (for example after deleting an account). */
+    val gateNotice: StateFlow<String?> = _gateNotice.asStateFlow()
+
     val state: StateFlow<AccountState> = combine(auth?.account ?: MutableStateFlow(null), _billing) { account, billing ->
         AccountState(auth != null, account, billing)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AccountState(auth != null, auth?.account?.value))
@@ -69,50 +71,26 @@ class AccountViewModel(
         if (auth == null) {
             workspace.useLibrary(local, fresh = false)
         } else {
-            // Guests save to Firestore through a silent anonymous session; linking an email or Google account
-            // keeps the same uid, while signing into an existing account merges the guest session on the server.
+            // Only verified accounts attach a remote library; signed-out, anonymous, and unverified sessions stay gated.
             viewModelScope.launch {
                 var previous: Session? = null
                 state.map { it.account.toSession() }.distinctUntilChanged().collectLatest { session ->
                     val from = previous
                     previous = session
                     when (session) {
-                        Session.Guest -> {
+                        Session.Guest, is Session.Anonymous -> {
                             val fresh = from is Session.Verified || from is Session.Unverified
-                            if (local.list().isNotEmpty()) {
-                                workspace.useLibrary(null, fresh)
-                                try {
-                                    auth.signInAnonymously()
-                                    // Starting an anonymous session emits Session.Anonymous, which moves local chats.
-                                    return@collectLatest
-                                } catch (_: AuthException) {
-                                    workspace.useLibrary(local, fresh = false)
-                                    return@collectLatest
-                                }
-                            }
-                            workspace.useLibrary(remote(auth), fresh)
-                        }
-                        is Session.Anonymous -> {
-                            val hasLocal = local.list().isNotEmpty()
-                            if (from is Session.Guest && !hasLocal) return@collectLatest
-                            val account = remote(auth)
-                            if (hasLocal) {
-                                workspace.useLibrary(null, fresh = false)
-                                moveLocal(account)
-                            }
-                            workspace.useLibrary(account, fresh = false)
+                            workspace.useLibrary(null, fresh)
                         }
                         is Session.Unverified -> {
+                            _gateNotice.value = null
                             val fresh = from != null && from !is Session.Anonymous && from !is Session.Guest
-                            workspace.useLibrary(UnverifiedLibrary(local, remote(auth)), fresh)
+                            workspace.useLibrary(null, fresh)
                         }
                         is Session.Verified -> {
+                            _gateNotice.value = null
                             val pendingMerge = auth.pendingMergeToken()
-                            val hasLocal = local.list().isNotEmpty()
-                            if (from is Session.Anonymous && from.uid == session.uid && pendingMerge == null && !hasLocal) {
-                                return@collectLatest
-                            }
-                            val fresh = from != null && from !is Session.Anonymous
+                            val fresh = from != null && from !is Session.Anonymous && (from !is Session.Unverified || from.uid != session.uid)
                             workspace.useLibrary(null, fresh)
                             val account = remote(auth)
                             if (pendingMerge != null) mergeGuest(auth, account, pendingMerge)
@@ -120,12 +98,6 @@ class AccountViewModel(
                             workspace.useLibrary(account, fresh = false)
                         }
                     }
-                }
-            }
-            // Until an email/password sign-up is verified, chats stay on the device.
-            viewModelScope.launch {
-                state.map { it.account?.takeIf { account -> !account.anonymous && !account.verified }?.uid }.distinctUntilChanged().collect { unverified ->
-                    if (unverified != null) workspace.notify(VERIFY_NOTICE)
                 }
             }
             // Refresh subscription and monthly allowance whenever a verified user signs in.
@@ -201,6 +173,22 @@ class AccountViewModel(
         }
     }
 
+    /** Check whether the email address has been verified since sign-in, throwing [AuthException] on failure. */
+    suspend fun checkVerification(): Boolean {
+        val auth = auth ?: return false
+        return auth.refresh()
+    }
+
+    /** Send another verification link, throwing [AuthException] on failure. */
+    suspend fun sendVerificationEmail() {
+        val auth = auth ?: return
+        auth.sendVerification()
+    }
+
+    fun clearGateNotice() {
+        _gateNotice.value = null
+    }
+
     /** Delete the account and every chat saved to it; throws [ApiException] with a message to show if it cannot. */
     suspend fun deleteAccount() {
         val auth = auth ?: return
@@ -214,7 +202,9 @@ class AccountViewModel(
             } catch (_: AuthException) {
                 // The account is gone either way.
             }
-            workspace.notify("Your account and its chats were deleted.")
+            val message = "Your account and its chats were deleted."
+            _gateNotice.value = message
+            workspace.notify(message)
         }
     }
 

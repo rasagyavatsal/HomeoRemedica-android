@@ -47,7 +47,7 @@ interface AuthClient {
     suspend fun sendVerification()
 
     /** Check whether the email address has been verified since sign-in, perhaps on another device. */
-    suspend fun refresh()
+    suspend fun refresh(): Boolean
 
     suspend fun resetPassword(email: String)
 
@@ -80,18 +80,14 @@ private val AUTH_MESSAGES = mapOf(
 // Closing the Google sheet is a choice, not a failure.
 const val CANCELLED = "CANCELLED"
 
-/** Tracks the initial launch sign-in prompt so AuthDialog latches open and stays mounted during sign-up. */
-data class SignInPrompt(val open: Boolean = false, val prompted: Boolean = false)
+/** Which mandatory full-screen gate blocks the app before chat is shown. */
+enum class AuthGate { None, SignIn, VerifyEmail }
 
-fun resolveSignInPrompt(
-    current: SignInPrompt,
-    ready: Boolean,
-    available: Boolean,
-    account: Account?,
-): SignInPrompt {
-    if (!ready || current.prompted) return current
-    val shouldOpen = available && (account == null || account.anonymous)
-    return SignInPrompt(open = current.open || shouldOpen, prompted = true)
+fun authGateFor(available: Boolean, account: Account?): AuthGate = when {
+    !available -> AuthGate.None
+    account == null || account.anonymous -> AuthGate.SignIn
+    !account.verified -> AuthGate.VerifyEmail
+    else -> AuthGate.None
 }
 
 /** A message for a failed sign-in with Firebase's error [code], or null when there is nothing to report. */

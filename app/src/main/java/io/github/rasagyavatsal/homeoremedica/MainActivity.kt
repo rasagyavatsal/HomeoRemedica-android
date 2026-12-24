@@ -27,9 +27,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rasagyavatsal.homeoremedica.account.AccountViewModel
+import io.github.rasagyavatsal.homeoremedica.account.AuthGate
 import io.github.rasagyavatsal.homeoremedica.account.FirebaseAuthClient
-import io.github.rasagyavatsal.homeoremedica.account.SignInPrompt
-import io.github.rasagyavatsal.homeoremedica.account.resolveSignInPrompt
+import io.github.rasagyavatsal.homeoremedica.account.authGateFor
 import io.github.rasagyavatsal.homeoremedica.api.HomeoRemedicaApi
 import io.github.rasagyavatsal.homeoremedica.chat.AccountLibrary
 import io.github.rasagyavatsal.homeoremedica.chat.ChatViewModel
@@ -47,6 +47,7 @@ import io.github.rasagyavatsal.homeoremedica.ui.LegalPageName
 import io.github.rasagyavatsal.homeoremedica.ui.LocalOpenLegal
 import io.github.rasagyavatsal.homeoremedica.ui.PractitionerNotice
 import io.github.rasagyavatsal.homeoremedica.ui.UpdateRequired
+import io.github.rasagyavatsal.homeoremedica.ui.VerifyEmailScreen
 import io.github.rasagyavatsal.homeoremedica.ui.theme.HomeoRemedicaTheme
 import io.github.rasagyavatsal.homeoremedica.ui.theme.LocalThemeControl
 import io.github.rasagyavatsal.homeoremedica.ui.theme.ThemeChoice
@@ -100,7 +101,6 @@ class MainActivity : ComponentActivity() {
                             api,
                             token = auth::token,
                             hasSession = { auth.account.value != null },
-                            ensureSession = auth::signInAnonymously,
                         )
                     },
                     lastChat = preferences.lastChat,
@@ -143,12 +143,11 @@ class MainActivity : ComponentActivity() {
             // A legal page shows over the chat, which keeps answering underneath.
             var legal by rememberSaveable { mutableStateOf<LegalPageName?>(null) }
             var notice by remember { mutableStateOf(!preferences.noticeAcknowledged) }
-            var signingIn by rememberSaveable { mutableStateOf(false) }
-            var signInPrompted by rememberSaveable { mutableStateOf(false) }
             var deleting by rememberSaveable { mutableStateOf(false) }
             var launching by rememberSaveable { mutableStateOf(true) }
             var covered by rememberSaveable { mutableStateOf(true) }
             val account by accounts.state.collectAsStateWithLifecycle()
+            val gateNotice by accounts.gateNotice.collectAsStateWithLifecycle()
             val auth = accounts.auth
             // Asked once a launch; a build the server no longer serves is blocked until it is updated.
             var updateRequired by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -159,25 +158,7 @@ class MainActivity : ComponentActivity() {
                     if (updateRequired == true) updater.start(orListing = false)
                 }
             }
-            // Latch the initial sign-in prompt into signingIn immediately so AuthDialog stays composed
-            // while sign-up finishes sending the verification email (instead of disappearing mid-coroutine
-            // as soon as createUserWithEmailAndPassword emits a non-null account).
-            val readyForSignIn = !launching && updateRequired != true
-            LaunchedEffect(readyForSignIn, account.available, account.account?.uid, account.account?.anonymous) {
-                if (readyForSignIn && !signInPrompted) {
-                    val next = resolveSignInPrompt(
-                        SignInPrompt(open = signingIn, prompted = signInPrompted),
-                        ready = true,
-                        available = account.available,
-                        account = account.account,
-                    )
-                    signInPrompted = next.prompted
-                    signingIn = next.open
-                }
-            }
-            val autoSignIn = readyForSignIn && !signInPrompted &&
-                account.available && (account.account == null || account.account?.anonymous == true)
-            val showSignIn = (signingIn || autoSignIn) && auth != null
+            val gate = authGateFor(account.available, account.account)
             // A verification made from the link in the email shows when the app comes back.
             LifecycleResumeEffect(Unit) {
                 accounts.refresh()
@@ -204,25 +185,42 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalThemeControl provides control, LocalThemeFade provides fade, LocalOpenLegal provides { legal = it }, LocalLaunching provides covered) {
                 HomeoRemedicaTheme(dark) {
                     AppFrame {
-                        ChatScreen(
-                            viewModel,
-                            onSignIn = if (account.available) ({ signingIn = true }) else null,
-                            onComposerFocus = warmOnComposerFocus,
-                            userName = account.account?.takeUnless { it.anonymous }?.name,
-                        ) {
-                            AccountControls(
-                                account.account,
-                                billing = account.billing,
-                                onSignIn = if (account.available) ({ signingIn = true }) else null,
-                                onResendVerification = accounts::resendVerification,
-                                onSignOut = accounts::signOut,
-                                onDeleteAccount = { deleting = true },
-                            )
-                        }
-                        if (showSignIn) {
-                            AuthDialog(auth) {
-                                signInPrompted = true
-                                signingIn = false
+                        when {
+                            gate == AuthGate.SignIn && auth != null -> {
+                                AuthDialog(auth, onClose = null, notice = gateNotice)
+                            }
+                            gate == AuthGate.VerifyEmail && auth != null -> {
+                                VerifyEmailScreen(
+                                    email = account.account?.email,
+                                    onCheckVerification = accounts::checkVerification,
+                                    onResendVerification = accounts::sendVerificationEmail,
+                                    onSignOut = accounts::signOut,
+                                    onDeleteAccount = { deleting = true },
+                                )
+                            }
+                            else -> {
+                                ChatScreen(
+                                    viewModel,
+                                    onSignIn = if (account.available) accounts::signOut else null,
+                                    onComposerFocus = warmOnComposerFocus,
+                                    userName = account.account?.takeUnless { it.anonymous }?.name,
+                                ) {
+                                    AccountControls(
+                                        account.account,
+                                        billing = account.billing,
+                                        onSignIn = null,
+                                        onResendVerification = accounts::resendVerification,
+                                        onSignOut = accounts::signOut,
+                                        onDeleteAccount = { deleting = true },
+                                    )
+                                }
+                                // The sign-in gate appears first for signed-out users; the notice waits for verified sign-in.
+                                if (notice && !launching && updateRequired != true) {
+                                    PractitionerNotice {
+                                        preferences.acknowledgeNotice()
+                                        notice = false
+                                    }
+                                }
                             }
                         }
                         if (deleting && account.account != null && !account.account!!.anonymous) {
@@ -233,13 +231,6 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onClose = { deleting = false },
                             )
-                        }
-                        // The sign-in screen appears first for new signed-out users; the notice waits for it.
-                        if (notice && !launching && updateRequired != true && !showSignIn) {
-                            PractitionerNotice {
-                                preferences.acknowledgeNotice()
-                                notice = false
-                            }
                         }
                         legal?.let { page -> LegalPage(page, onOpen = { legal = it }, onClose = { legal = null }) }
                         if (updateRequired == true && !launching) UpdateRequired { scope.launch { updater.start(orListing = true) } }

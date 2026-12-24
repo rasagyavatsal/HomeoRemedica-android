@@ -114,8 +114,7 @@ private val Privacy = listOf(
         ),
         lead(
             "Chats.",
-            "Your questions and the answers are saved to your account, or to an anonymous session on our servers when you use " +
-                "the app without signing in. If you sign in later, your anonymous session moves into your account.",
+            "Your questions and the answers are saved to your account so they stay in sync across devices.",
         ),
         lead(
             "Ratings.",
@@ -155,7 +154,9 @@ private val Privacy = listOf(
     h("How long we keep it"),
     p(
         "Until you delete it. Deleting a chat removes it. Deleting all chats removes your chats and ratings. Deleting your " +
-            "account removes your chats, your ratings and your sign-in.",
+            "account removes your chats, your ratings and your sign-in. To prevent monthly allowance abuse if an account is " +
+            "deleted and recreated, we retain a one-way cryptographic hash of the normalized email address alongside that " +
+            "calendar month’s usage count without storing the email address itself.",
     ),
     h("Your rights"),
     p {

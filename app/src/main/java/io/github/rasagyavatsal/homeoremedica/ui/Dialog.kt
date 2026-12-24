@@ -22,6 +22,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.BackEventCompat
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -57,18 +59,15 @@ import androidx.compose.ui.window.DialogProperties
 
 /**
  * A task such as signing in: Material's full-screen dialog on phones, with a close button in its top app bar
- * and room for the keyboard, and a basic dialog on wide screens. Back and the close button call [onClose].
- * The [header] leads the page and names it, as [title] names it to accessibility services.
+ * and room for the keyboard, and a basic dialog on wide screens. When [onClose] is null, the task is mandatory:
+ * it renders directly as a full-screen surface with no close button or scrim dismissal, and system Back follows
+ * normal Activity behavior instead of dismissing into the app.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TaskPage(title: String, onClose: () -> Unit, header: @Composable () -> Unit, content: @Composable () -> Unit) {
+fun TaskPage(title: String, onClose: (() -> Unit)?, header: @Composable () -> Unit, content: @Composable () -> Unit) {
     if (!LocalCompact.current) {
-        BasicAlertDialog(
-            onDismissRequest = onClose,
-            modifier = Modifier.padding(24.dp).widthIn(max = 760.dp).semantics { paneTitle = title },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-        ) {
+        val card = @Composable {
             Surface(
                 shape = AlertDialogDefaults.shape,
                 color = AlertDialogDefaults.containerColor,
@@ -84,34 +83,63 @@ fun TaskPage(title: String, onClose: () -> Unit, header: @Composable () -> Unit,
                 }
             }
         }
+        if (onClose == null) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .imePadding()
+                    .navigationBarsPadding()
+                    .statusBarsPadding()
+                    .padding(24.dp)
+                    .semantics { paneTitle = title },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.widthIn(max = 760.dp)) { card() }
+            }
+            return
+        }
+        BasicAlertDialog(
+            onDismissRequest = onClose,
+            modifier = Modifier.padding(24.dp).widthIn(max = 760.dp).semantics { paneTitle = title },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            card()
+        }
         return
     }
-    FullScreenDialog(onClose) { close ->
-        // It draws under the system bars, which take their icons' colour from this window, not the app's.
-        BarsFollowTheme()
+    val phonePage: @Composable (close: (() -> Unit)?) -> Unit = { close ->
         val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection).semantics { paneTitle = title },
             // The content pads itself for the keyboard and the navigation bar.
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
-                // Only the way out: the header below names the page.
-                TopAppBar(
-                    title = {},
-                    subtitle = {},
-                    navigationIcon = {
-                        IconButton(close, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Close, contentDescription = "Close") }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                    scrollBehavior = scrollBehavior,
-                    windowInsets = TopAppBarDefaults.windowInsets,
-                )
+                if (close != null) {
+                    // Only the way out: the header below names the page.
+                    TopAppBar(
+                        title = {},
+                        subtitle = {},
+                        navigationIcon = {
+                            IconButton(close, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Close, contentDescription = "Close") }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        ),
+                        scrollBehavior = scrollBehavior,
+                        windowInsets = TopAppBarDefaults.windowInsets,
+                    )
+                }
             },
         ) { padding ->
-            BoxWithConstraints(Modifier.fillMaxSize().padding(padding).imePadding()) {
+            BoxWithConstraints(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .then(if (close == null) Modifier.statusBarsPadding() else Modifier)
+                    .imePadding(),
+            ) {
                 // The header at the top and the form at the bottom, within a thumb's reach and just above the
                 // keyboard once it opens; the page scrolls when the two do not fit.
                 Column(
@@ -129,6 +157,15 @@ fun TaskPage(title: String, onClose: () -> Unit, header: @Composable () -> Unit,
                 }
             }
         }
+    }
+    if (onClose == null) {
+        phonePage(null)
+        return
+    }
+    FullScreenDialog(onClose) { close ->
+        // It draws under the system bars, which take their icons' colour from this window, not the app's.
+        BarsFollowTheme()
+        phonePage(close)
     }
 }
 

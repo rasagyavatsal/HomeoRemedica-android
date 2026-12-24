@@ -6,7 +6,7 @@ import io.github.rasagyavatsal.homeoremedica.robots.chat
 import io.github.rasagyavatsal.homeoremedica.robots.rail
 import io.github.rasagyavatsal.homeoremedica.robots.start
 import io.github.rasagyavatsal.homeoremedica.support.AppRule
-import io.github.rasagyavatsal.homeoremedica.support.Device
+import io.github.rasagyavatsal.homeoremedica.support.Server
 import io.github.rasagyavatsal.homeoremedica.support.eventually
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -19,9 +19,9 @@ class LibraryTest {
 
     @Test
     fun reopensTheOpenChatAfterARestart() {
-        app.start()
+        val user = app.start()
         app.chat { askAndWait("cannot bear to be touched") }
-        eventually { assertEquals(listOf("cannot bear to be touched"), Device.chatTitles()) }
+        eventually { assertEquals(listOf("cannot bear to be touched"), Server.chatTitles(user)) }
 
         app.restart()
         app.chat { seesQuestion("cannot bear to be touched") }
@@ -57,7 +57,7 @@ class LibraryTest {
 
     @Test
     fun putsADeletedChatBackWithUndo() {
-        app.start()
+        val user = app.start()
         app.chat { askAndWait("restless legs") }
         app.rail { delete("restless legs") }
         app.chat {
@@ -66,17 +66,17 @@ class LibraryTest {
             seesQuestion("restless legs")
         }
         app.rail { lists("restless legs") }
-        eventually { assertEquals(listOf("restless legs"), Device.chatTitles()) }
+        eventually { assertEquals(listOf("restless legs"), Server.chatTitles(user)) }
     }
 
     @Test
     fun deletesAChat() {
-        app.start()
+        val user = app.start()
         app.chat { askAndWait("restless legs") }
         app.rail {
             delete("restless legs")
             isEmpty()
         }
-        eventually { assertEquals(emptyList<String>(), Device.chatTitles()) }
+        eventually { assertEquals(emptyList<String>(), Server.chatTitles(user)) }
     }
 }

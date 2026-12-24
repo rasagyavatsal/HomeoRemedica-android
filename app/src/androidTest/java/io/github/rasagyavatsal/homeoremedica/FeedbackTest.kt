@@ -5,10 +5,7 @@ import io.github.rasagyavatsal.homeoremedica.api.FeedbackReason
 import io.github.rasagyavatsal.homeoremedica.api.Rating
 import io.github.rasagyavatsal.homeoremedica.robots.ChatRobot
 import io.github.rasagyavatsal.homeoremedica.robots.chat
-import io.github.rasagyavatsal.homeoremedica.robots.rail
 import io.github.rasagyavatsal.homeoremedica.robots.start
-import io.github.rasagyavatsal.homeoremedica.support.ANSWER
-import io.github.rasagyavatsal.homeoremedica.support.Accounts
 import io.github.rasagyavatsal.homeoremedica.support.AppRule
 import io.github.rasagyavatsal.homeoremedica.support.Server
 import io.github.rasagyavatsal.homeoremedica.support.TestUser
@@ -23,18 +20,8 @@ class FeedbackTest {
     @get:Rule val app = AppRule()
 
     @Test
-    fun offersRatingsOnlyToSignedInReaders() {
-        app.start()
-        app.chat {
-            askAndWait("restless legs")
-            seesAnswer(ANSWER)
-            offersNoRatings()
-        }
-    }
-
-    @Test
     fun ratesAnAnswerDownWithAReasonAndAComment() {
-        val user = signedIn()
+        val user = app.start()
         app.chat {
             askAndSave(user, "cough worse lying down")
             rating {
@@ -53,17 +40,6 @@ class FeedbackTest {
         // The rating comes back with the chat.
         app.restart()
         app.chat { rating { isRatedDown() } }
-    }
-
-    /** Past the notice and signed in to a new, verified account, which can rate answers. */
-    private fun signedIn(): TestUser {
-        val user = Accounts.createUser()
-        app.start()
-        app.rail {
-            account { signIn(user) }
-            close()
-        }
-        return user
     }
 
     /** Ask, and wait until the chat is saved to the account, as rating needs. */

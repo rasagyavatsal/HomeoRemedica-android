@@ -1,12 +1,13 @@
 package io.github.rasagyavatsal.homeoremedica
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.rasagyavatsal.homeoremedica.robots.auth
 import io.github.rasagyavatsal.homeoremedica.robots.chat
+import io.github.rasagyavatsal.homeoremedica.robots.notice
 import io.github.rasagyavatsal.homeoremedica.robots.rail
 import io.github.rasagyavatsal.homeoremedica.robots.start
 import io.github.rasagyavatsal.homeoremedica.support.Accounts
 import io.github.rasagyavatsal.homeoremedica.support.AppRule
-import io.github.rasagyavatsal.homeoremedica.support.Device
 import io.github.rasagyavatsal.homeoremedica.support.Server
 import io.github.rasagyavatsal.homeoremedica.support.eventually
 import org.junit.Assert.assertEquals
@@ -20,25 +21,21 @@ class AccountTest {
     @get:Rule val app = AppRule()
 
     @Test
-    fun syncsChatsOnceANewAccountVerifiesItsEmail() {
+    fun keepsNewAccountsGatedUntilEmailIsVerified() {
         val user = Accounts.newUser()
-        app.start()
-        app.rail {
-            account { openSignIn().createAccount(user) }
-            close()
+        app.auth {
+            isShown()
+            createAccount(user)
+            checkVerification()
+            seesNotice("not verified yet")
         }
-        // Until the email is verified, chats stay on the device. The notice sits above the composer, so the
-        // question can be sent while it shows.
-        app.chat {
-            seesNotice("Verify your email address to sync your chats.")
-            askAndWait("cannot bear to be touched")
-        }
-        eventually { assertEquals(listOf("cannot bear to be touched"), Device.chatTitles()) }
 
         Accounts.follow(Accounts.emailedLink(user.email, "VERIFY_EMAIL"))
         // The app checks again when it comes back, as after following the link in a mail app.
         app.leaveAndComeBack()
 
+        app.notice { acknowledge() }
+        app.chat { askAndWait("cannot bear to be touched") }
         eventually { assertEquals(listOf("cannot bear to be touched"), Server.chatTitles(user)) }
         app.rail {
             lists("cannot bear to be touched")
@@ -47,69 +44,40 @@ class AccountTest {
     }
 
     @Test
-    fun movesTheDevicesChatsIntoTheAccountAtSignIn() {
-        val user = Accounts.createUser()
-        app.start()
-        app.chat { askAndWait("chilly and constipated") }
-        eventually { assertEquals(listOf("chilly and constipated"), Device.chatTitles()) }
-
-        app.rail {
-            account {
-                signIn(user)
-                showsAccount(user.email)
-            }
-        }
-        eventually { assertEquals(listOf("chilly and constipated"), Server.chatTitles(user)) }
-    }
-
-    @Test
-    fun signsOutToTheDevicesChatsAndBackInToTheAccounts() {
-        val user = Accounts.createUser()
-        app.start()
-        app.rail {
-            account { signIn(user) }
-            close()
-        }
+    fun signsOutBackToTheMandatorySignInScreenAndRestoresChatsOnSignIn() {
+        val user = app.start()
         app.chat { askAndWait("aversion to company") }
         eventually { assertEquals(listOf("aversion to company"), Server.chatTitles(user)) }
 
-        app.rail {
-            account {
-                signOut()
-                showsGuest()
-            }
-            isEmpty()
-            account { signIn(user) }
-            lists("aversion to company")
+        app.rail { account { signOut() } }
+        app.auth {
+            isShown()
+            signIn(user)
         }
+        app.rail { lists("aversion to company") }
     }
 
     @Test
     fun sendsAPasswordResetLink() {
         val user = Accounts.createUser()
-        app.start()
-        app.rail { account { openSignIn().resetPassword(user.email) } }
+        app.auth {
+            isShown()
+            resetPassword(user.email)
+        }
         Accounts.emailedLink(user.email, "PASSWORD_RESET")
     }
 
     @Test
-    fun deletesTheAccountAndItsChats() {
-        val user = Accounts.createUser()
-        app.start()
-        app.rail {
-            account { signIn(user) }
-            close()
-        }
+    fun deletesTheAccountAndReturnsToMandatorySignIn() {
+        val user = app.start()
         app.chat { askAndWait("fear of thunderstorms") }
         eventually { assertEquals(listOf("fear of thunderstorms"), Server.chatTitles(user)) }
 
-        app.rail {
-            account {
-                deleteAccount()
-                showsGuest()
-            }
+        app.rail { account { deleteAccount() } }
+        app.auth {
+            isShown()
+            seesNotice("Your account and its chats were deleted.")
         }
-        app.chat { seesNotice("Your account and its chats were deleted.") }
         eventually { assertNull(Accounts.token(user)) }
     }
 }

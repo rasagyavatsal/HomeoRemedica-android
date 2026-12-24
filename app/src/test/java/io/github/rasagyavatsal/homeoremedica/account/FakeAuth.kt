@@ -44,9 +44,11 @@ class FakeAuth(account: Account? = null) : AuthClient {
         failure?.let { throw it }
     }
 
-    override suspend fun refresh() {
+    override suspend fun refresh(): Boolean {
         calls += "refresh"
+        failure?.let { throw it }
         if (verifiedOnRefresh) account.value = account.value?.copy(verified = true)
+        return account.value?.verified == true
     }
 
     override suspend fun resetPassword(email: String) {

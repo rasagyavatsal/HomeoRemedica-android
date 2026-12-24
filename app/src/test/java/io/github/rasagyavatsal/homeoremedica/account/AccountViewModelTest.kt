@@ -126,64 +126,25 @@ class AccountViewModelTest {
     }
 
     @Test
-    fun asksForVerificationAndKeepsChatsOnTheDeviceUntilThen() = runBlocking {
+    fun keepsUnverifiedAccountsGatedWithoutRemoteLibraryUntilVerified() = runBlocking {
         val auth = FakeAuth(unverified)
         local.save(chat("a"))
         val vm = viewModel(auth)
-        assertEquals(listOf(VERIFY_NOTICE), workspace.notices)
-        val unverifiedLibrary = workspace.uses.single().library!!
-        assertFalse(workspace.uses.single().fresh)
-        assertEquals(listOf("a"), unverifiedLibrary.list().map { it.id })
-        // Writes while unverified go to the device, not the server.
-        unverifiedLibrary.save(chat("b"))
+        assertEquals(listOf(Use(null, fresh = false)), workspace.uses)
         assertTrue(requests.none { it.method == "PUT" })
-        assertEquals(listOf("a", "b"), local.list().map { it.id }.sorted())
+        assertFalse(vm.checkVerification())
 
         auth.verifiedOnRefresh = true
-        vm.refresh()
+        assertTrue(vm.checkVerification())
         assertTrue(vm.state.value.account!!.verified)
-        // Verifying moves the chats into the account, in a fresh workspace.
+        // Verifying moves legacy local chats into the account without triggering a guest anonymous sign-in.
         val account = workspace.awaitAccount()
-        assertEquals(listOf(Use(unverifiedLibrary, false), Use(null, true), Use(account, false)), workspace.uses)
+        assertEquals(listOf(Use(null, false), Use(null, false), Use(account, false)), workspace.uses)
         assertTrue(local.list().isEmpty())
-        // Verified accounts are not checked again.
+        assertEquals(listOf("refresh", "refresh"), auth.calls)
+        // Verified accounts are not refreshed again via lifecycle resume.
         vm.refresh()
-        assertEquals(listOf("refresh"), auth.calls)
-    }
-
-    @Test
-    fun keepsGuestChatsVisibleAfterUnverifiedEmailSignUp() = runBlocking {
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse {
-                requests += request
-                return when {
-                    request.method == "GET" && request.path == "/api/chats" ->
-                        MockResponse().setBody("""{"chats":[{"id":"guest-1","title":"Guest case","updatedAt":10}]}""")
-                    request.method == "GET" && request.path == "/api/chats/guest-1" ->
-                        MockResponse().setBody(
-                            """{"messages":[{"id":0,"role":"user","content":"Bryonia?"},{"id":1,"role":"assistant","content":"Worse motion.","status":"stopped"}],"history":[],"updatedAt":10}""",
-                        )
-                    request.method == "PUT" -> MockResponse().setBody("""{"id":"local-1","title":"New","updatedAt":20}""")
-                    else -> MockResponse().setResponseCode(204)
-                }
-            }
-        }
-        val auth = FakeAuth(anonymous)
-        viewModel(auth)
-        workspace.awaitAccount()
-
-        // Linking an email keeps the same uid but moves to Session.Unverified.
-        auth.account.value = Account(anonymous.uid, "new@b.co", null, verified = false, anonymous = false)
-        val library = workspace.uses.last().library!!
-        assertFalse(workspace.uses.last().fresh)
-        assertEquals(listOf("guest-1"), library.list().map { it.id })
-        val opened = library.open("guest-1")!!
-        assertEquals(MessageStatus.Stopped, opened.messages.last().status)
-
-        // New chats save locally instead of hitting 403 on the server.
-        library.save(chat("local-1"))
-        assertEquals(listOf("local-1"), local.list().map { it.id })
-        assertTrue(requests.none { it.method == "PUT" })
+        assertEquals(listOf("refresh", "refresh"), auth.calls)
     }
 
     @Test
@@ -220,54 +181,32 @@ class AccountViewModelTest {
     }
 
     @Test
-    fun signingOutReturnsToAGuestLibraryInAFreshWorkspace() = runBlocking {
+    fun signingOutClearsTheLibraryInAFreshWorkspace() = runBlocking {
         val auth = FakeAuth(verified)
         viewModel(auth)
         workspace.awaitAccount()
         auth.signOut()
         val last = workspace.uses.last()
-        assertTrue(last.library is AccountLibrary)
+        assertNull(last.library)
         assertTrue(last.fresh)
     }
 
     @Test
-    fun guestStartsLazyAndCreatesAnonymousSessionOnFirstSave() = runBlocking {
+    fun signedOutUsersNeverStartSilentAnonymousSessions() = runBlocking {
+        local.save(chat("legacy-1"))
         val auth = FakeAuth(null)
         viewModel(auth)
-        val library = workspace.awaitAccount()
-
-        // Reading as a guest before saving does not create an anonymous session or call the server.
-        assertEquals(emptyList<ChatSummary>(), library.list())
+        assertEquals(listOf(Use(null, fresh = false)), workspace.uses)
         assertTrue(auth.calls.isEmpty())
         assertTrue(requests.isEmpty())
-
-        // First save lazily creates an anonymous session and saves to the server without resetting the workspace.
-        val usesBefore = workspace.uses.size
-        library.save(chat("guest-1"))
-        assertEquals(listOf("signInAnonymously"), auth.calls)
-        assertEquals(usesBefore, workspace.uses.size)
-        val put = requests.single { it.method == "PUT" }
-        assertEquals("/api/chats/guest-1", put.path)
-        assertEquals("Bearer token-anon-1", put.getHeader("Authorization"))
+        assertEquals(listOf("legacy-1"), local.list().map { it.id })
     }
 
     @Test
-    fun linkingAnonymousAccountToSameUidKeepsWorkspace() = runBlocking {
+    fun signingIntoExistingAccountMergesLegacyAnonymousSession() = runBlocking {
         val auth = FakeAuth(anonymous)
         viewModel(auth)
-        workspace.awaitAccount()
-        val usesBefore = workspace.uses.size
-
-        auth.account.value = Account(anonymous.uid, "a@b.co", "Alice", verified = true, anonymous = false)
-        assertEquals(usesBefore, workspace.uses.size)
-        assertTrue(workspace.notices.isEmpty())
-    }
-
-    @Test
-    fun signingIntoExistingAccountMergesAnonymousSession() = runBlocking {
-        val auth = FakeAuth(anonymous)
-        viewModel(auth)
-        workspace.awaitAccount()
+        assertEquals(listOf(Use(null, fresh = false)), workspace.uses)
 
         auth.pendingMerge = "token-anon-1"
         auth.account.value = verified
@@ -281,28 +220,16 @@ class AccountViewModelTest {
     }
 
     @Test
-    fun migratesLegacyLocalChatsIntoAnonymousSession() = runBlocking {
-        local.save(chat("legacy-1"))
-        val auth = FakeAuth(null)
-        viewModel(auth)
-        withTimeout(5_000) {
-            while (local.list().isNotEmpty()) yield()
-        }
-
-        assertEquals(listOf("signInAnonymously"), auth.calls)
-        val put = requests.single { it.method == "PUT" && it.path == "/api/chats/legacy-1" }
-        assertEquals("Bearer token-anon-1", put.getHeader("Authorization"))
-    }
-
-    @Test
-    fun deletesTheAccountThenSignsOut() = runBlocking {
+    fun deletesTheAccountThenSignsOutAndSetsGateNotice() = runBlocking {
         val auth = FakeAuth(unverified)
-        viewModel(auth).deleteAccount()
+        val vm = viewModel(auth)
+        vm.deleteAccount()
         val delete = requests.single { it.method == "DELETE" }
         assertEquals("/api/account", delete.path)
         assertEquals("Bearer token-u1", delete.getHeader("Authorization"))
         assertEquals(listOf("signOut"), auth.calls)
         assertNull(lastChat.id)
+        assertEquals("Your account and its chats were deleted.", vm.gateNotice.value)
         assertEquals("Your account and its chats were deleted.", workspace.notices.last())
     }
 
@@ -318,6 +245,7 @@ class AccountViewModelTest {
         }
         deleting = launch { vm.deleteAccount() }
         deleting.join()
+        assertEquals("Your account and its chats were deleted.", vm.gateNotice.value)
         assertEquals("Your account and its chats were deleted.", workspace.notices.last())
     }
 
@@ -339,7 +267,7 @@ class AccountViewModelTest {
         auth.failure = AuthException("Too many attempts. Wait a moment and try again.")
         vm.resendVerification()
         assertEquals(
-            listOf(VERIFY_NOTICE, "A new verification link was sent to a@b.co.", "Too many attempts. Wait a moment and try again."),
+            listOf("A new verification link was sent to a@b.co.", "Too many attempts. Wait a moment and try again."),
             workspace.notices,
         )
     }
