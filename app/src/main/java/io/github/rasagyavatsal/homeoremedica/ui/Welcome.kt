@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import java.time.LocalTime
 
 // The empty chat.
 
@@ -43,12 +44,13 @@ import kotlinx.coroutines.launch
 const val TAGLINE_MILLIS = PEN_MILLIS / 2
 
 /**
- * The empty chat, its hero moment: a leaf in a cookie of Material's shape library, which springs in, over a greeting
- * for the time of day, picked once as the chat opens. On phones it sits by the message box.
+ * The empty chat, its hero moment: a leaf in a cookie of Material's shape library, which springs in, over a time-of-day
+ * greeting personalized with the reader's name when available. On phones it sits by the message box.
  */
 @Composable
-fun Welcome(bottomPadding: Dp) {
-    val line = remember { greeting() }
+fun Welcome(bottomPadding: Dp, userName: String? = null) {
+    val openedAt = remember { LocalTime.now() }
+    val line = greeting(openedAt, userName)
     val compact = LocalCompact.current
     Box(
         Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, bottom = bottomPadding),

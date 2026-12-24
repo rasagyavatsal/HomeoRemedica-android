@@ -139,6 +139,7 @@ fun ChatScreen(
     viewModel: ChatViewModel,
     onSignIn: (() -> Unit)? = null,
     onComposerFocus: () -> Unit = {},
+    userName: String? = null,
     footer: (@Composable () -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -158,6 +159,7 @@ fun ChatScreen(
         onNote = viewModel::note,
         onSignIn = onSignIn,
         onComposerFocus = onComposerFocus,
+        userName = userName,
         footer = footer,
     )
 }
@@ -181,6 +183,7 @@ fun ChatScreen(
     onNote: (messageId: Long, reasons: List<FeedbackReason>?, comment: String?, onSaved: (Boolean) -> Unit) -> Unit = { _, _, _, _ -> },
     onSignIn: (() -> Unit)? = null,
     onComposerFocus: () -> Unit = {},
+    userName: String? = null,
     footer: (@Composable () -> Unit)? = null,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
@@ -252,7 +255,7 @@ fun ChatScreen(
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         if (state.messages.isEmpty()) {
                             // Each new chat picks its greeting afresh.
-                            key(state.id) { Welcome(composerSpace) }
+                            key(state.id) { Welcome(composerSpace, userName) }
                         } else {
                             key(state.id) { Conversation(state, wide, composerSpace, onRetry, onRate, onNote, onSignIn) }
                         }
@@ -746,7 +749,7 @@ private fun Composer(
                         if (state.draft.isEmpty()) {
                             Text(
                                 // Short enough for one line of a phone's box.
-                                if (compact) "Ask about a remedy or symptom…" else "Ask about a remedy, symptom or principle…",
+                                if (compact) "Ask about a book or remedy…" else "Ask about a classical text, remedy, or topic…",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = colors.onSurfaceVariant,
                                 maxLines = 1,

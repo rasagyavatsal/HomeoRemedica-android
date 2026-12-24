@@ -19,20 +19,20 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 
-/** Who the app is for, shown until the device has acknowledged it; any way of closing it acknowledges it. */
+/** Historical reference disclaimer, shown until the device has acknowledged it; any way of closing it acknowledges it. */
 @Composable
 fun PractitionerNotice(onAcknowledge: () -> Unit) {
     val openLegal = LocalOpenLegal.current
     val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
     AlertDialog(
         onDismissRequest = onAcknowledge,
-        title = { Text("For homeopathy practitioners", style = MaterialTheme.typography.headlineSmallEmphasized) },
+        title = { Text("Historical reference only", style = MaterialTheme.typography.headlineSmallEmphasized) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("HomeoRemedica is a reference tool for qualified homeopathy doctors. It is not intended for patients or self-treatment.")
+                Text("HomeoRemedica is an educational reference tool for exploring classical homeopathic literature. It does not provide medical advice, diagnosis, or treatment, and is not for self-treatment.")
                 Text(
-                    "Do not enter patients’ personal details, such as names, contact details, ID numbers or anything else that " +
-                        "identifies them. Describe symptoms and cases in general terms.",
+                    "Do not enter personal or private health information, such as names, contact details, ID numbers, or medical " +
+                        "records. Ask questions in general reference terms.",
                 )
                 Text(
                     buildAnnotatedString {

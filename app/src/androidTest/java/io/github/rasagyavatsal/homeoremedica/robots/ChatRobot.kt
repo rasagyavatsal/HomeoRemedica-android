@@ -7,7 +7,7 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTextInput
 import io.github.rasagyavatsal.homeoremedica.support.AppRule
-import io.github.rasagyavatsal.homeoremedica.ui.greetingsAt
+import io.github.rasagyavatsal.homeoremedica.ui.salutationAt
 
 /** The open chat: the composer, the conversation and its answers. */
 class ChatRobot(rule: ComposeTestRule) : Robot(rule) {
@@ -52,7 +52,7 @@ class ChatRobot(rule: ComposeTestRule) : Robot(rule) {
     fun undo() = tap(button("Undo"))
 
     /** The empty chat, which welcomes the reader with a greeting for some hour of the day. */
-    fun seesWelcome() = waitFor((0..23).flatMap(::greetingsAt).distinct().map { hasText(it) }.reduce { a, b -> a or b })
+    fun seesWelcome() = waitFor((0..23).map(::salutationAt).distinct().map { hasText(it, substring = true) }.reduce { a, b -> a or b })
 
     fun selectMode(label: String) = tap(hasText(label))
 

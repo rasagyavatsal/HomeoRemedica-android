@@ -1,30 +1,36 @@
 package io.github.rasagyavatsal.homeoremedica.ui
 
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalTime
-import kotlin.random.Random
 
 class GreetingsTest {
     @Test
-    fun suitsThePartOfTheDay() {
-        assertTrue("Good morning. What's the case today?" in greetingsAt(5))
-        assertFalse("Good afternoon. What's the case?" in greetingsAt(11))
-        assertTrue("Good afternoon. What's the case?" in greetingsAt(12))
-        assertTrue("Good evening. What's the case?" in greetingsAt(17))
-        assertTrue("Still up. What's the case?" in greetingsAt(22))
-        assertTrue("Still up. What's the case?" in greetingsAt(4))
+    fun picksSalutationByHour() {
+        assertEquals("Good morning", salutationAt(5))
+        assertEquals("Good morning", salutationAt(11))
+        assertEquals("Good afternoon", salutationAt(12))
+        assertEquals("Good afternoon", salutationAt(16))
+        assertEquals("Good evening", salutationAt(17))
+        assertEquals("Good evening", salutationAt(22))
+        assertEquals("Good evening", salutationAt(4))
     }
 
     @Test
-    fun canGreetAtAnyTimeOfDay() {
-        for (hour in listOf(3, 9, 14, 19)) assertTrue("Ready when you are." in greetingsAt(hour))
+    fun extractsConciseGreetingName() {
+        assertNull(greetingName(null))
+        assertNull(greetingName("   "))
+        assertEquals("Rasagya", greetingName("Rasagya"))
+        assertEquals("Rasagya", greetingName("Rasagya Vatsal"))
+        assertEquals("Dr. Rasagya", greetingName("Dr. Rasagya Vatsal"))
     }
 
     @Test
-    fun picksFromThoseThatSuitTheHour() {
-        val morning = LocalTime.of(8, 0)
-        repeat(20) { seed -> assertTrue(greeting(morning, Random(seed)) in greetingsAt(8)) }
+    fun formatsGreetingWithOrWithoutName() {
+        assertEquals("Good morning", greeting(LocalTime.of(8, 0), null))
+        assertEquals("Good morning, Rasagya", greeting(LocalTime.of(8, 0), "Rasagya Vatsal"))
+        assertEquals("Good afternoon, Alice", greeting(LocalTime.of(14, 0), "Alice"))
+        assertEquals("Good evening", greeting(LocalTime.of(20, 0), "   "))
     }
 }

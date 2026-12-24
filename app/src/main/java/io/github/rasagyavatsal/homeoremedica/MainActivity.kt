@@ -208,6 +208,7 @@ class MainActivity : ComponentActivity() {
                             viewModel,
                             onSignIn = if (account.available) ({ signingIn = true }) else null,
                             onComposerFocus = warmOnComposerFocus,
+                            userName = account.account?.takeUnless { it.anonymous }?.name,
                         ) {
                             AccountControls(
                                 account.account,
