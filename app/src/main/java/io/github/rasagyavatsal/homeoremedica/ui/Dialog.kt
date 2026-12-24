@@ -67,35 +67,38 @@ import androidx.compose.ui.window.DialogProperties
 @Composable
 fun TaskPage(title: String, onClose: (() -> Unit)?, header: @Composable () -> Unit, content: @Composable () -> Unit) {
     if (!LocalCompact.current) {
-        val card = @Composable {
+        val card: @Composable (short: Boolean) -> Unit = { short ->
             Surface(
                 shape = AlertDialogDefaults.shape,
                 color = AlertDialogDefaults.containerColor,
                 tonalElevation = AlertDialogDefaults.TonalElevation,
             ) {
                 // Two panes: the header on the left and the form, which scrolls on short screens, on the right.
-                Row(Modifier.padding(32.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                    Column(Modifier.weight(1f)) { header() }
+                Row(
+                    Modifier.padding(if (short) 20.dp else 32.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (short) 24.dp else 32.dp),
+                ) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { header() }
                     Column(
                         Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (short) 12.dp else 20.dp),
                     ) { content() }
                 }
             }
         }
         if (onClose == null) {
-            Box(
+            BoxWithConstraints(
                 Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.surface)
                     .imePadding()
                     .navigationBarsPadding()
                     .statusBarsPadding()
-                    .padding(24.dp)
                     .semantics { paneTitle = title },
                 contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.widthIn(max = 760.dp)) { card() }
+                val short = maxHeight < 520.dp
+                Box(Modifier.padding(if (short) 12.dp else 24.dp).widthIn(max = 760.dp)) { card(short) }
             }
             return
         }
@@ -104,7 +107,7 @@ fun TaskPage(title: String, onClose: (() -> Unit)?, header: @Composable () -> Un
             modifier = Modifier.padding(24.dp).widthIn(max = 760.dp).semantics { paneTitle = title },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            card()
+            card(false)
         }
         return
     }
