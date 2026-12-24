@@ -29,7 +29,7 @@ endif
 ifneq ($(strip $(EMULATOR_HOST)),)
 SERIAL := 127.0.0.1:$(ADB_PORT)
 export ANDROID_SERIAL := $(SERIAL)
-TUNNEL := $(HOME)/.ssh/homeoremedica-emulator-$(ADB_PORT).sock
+TUNNEL := $(HOME)/.ssh/HomeoRemedica-emulator-$(ADB_PORT).sock
 endif
 
 ADB := adb $(if $(SERIAL),-s $(SERIAL))
@@ -114,9 +114,9 @@ run: install
 # Not 10.0.2.2: Android 17 keeps apps that target it off the local network.
 local: connect
 	$(ADB) reverse tcp:$(API_PORT) tcp:$(API_PORT) >/dev/null
-	$(GRADLE) installDebug -Phomeoremedica.apiBaseUrl=http://127.0.0.1:$(API_PORT)
+	$(GRADLE) installDebug -PHomeoRemedica.apiBaseUrl=http://127.0.0.1:$(API_PORT)
 	$(ADB) shell am start -W -n $(LAUNCH) >/dev/null
-	@echo "The app now uses http://127.0.0.1:$(API_PORT); start the server with npm start in ../homeoremedica-server."
+	@echo "The app now uses http://127.0.0.1:$(API_PORT); start the server with npm start in ../HomeoRemedica-server."
 
 restart:
 ifneq ($(strip $(EMULATOR_HOST)),)

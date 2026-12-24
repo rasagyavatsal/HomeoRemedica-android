@@ -4,7 +4,7 @@
 # on this machine unless they are already running, and stops what it started when the tests end. The device
 # reaches them through `adb reverse`, so a remote emulator works too.
 #
-# The e2e server and the emulators' config come from a checkout of homeoremedica-server, beside this
+# The e2e server and the emulators' config come from a checkout of HomeoRemedica-server, beside this
 # repository unless SERVER_DIR names another path.
 #
 # Arguments go to Gradle, for example a single class:
@@ -14,9 +14,9 @@ cd "$(dirname "$0")"
 logs=build/e2e
 mkdir -p "$logs"
 
-server=${SERVER_DIR:-../homeoremedica-server}
+server=${SERVER_DIR:-../HomeoRemedica-server}
 if [ ! -f "$server/e2e/server.ts" ]; then
-  echo "No homeoremedica-server checkout at $server; clone it there or set SERVER_DIR." >&2
+  echo "No HomeoRemedica-server checkout at $server; clone it there or set SERVER_DIR." >&2
   exit 1
 fi
 
@@ -71,7 +71,7 @@ fi
 for port in 8100 9099; do adb reverse "tcp:$port" "tcp:$port" >/dev/null; done
 results=app/build/outputs/androidTest-results/connected
 rm -rf "$results"
-./gradlew connectedDebugAndroidTest -Phomeoremedica.e2e "$@"
+./gradlew connectedDebugAndroidTest -PHomeoRemedica.e2e "$@"
 
 # Gradle reports success when the device drops mid-run, so check the results and the device too.
 ok=true

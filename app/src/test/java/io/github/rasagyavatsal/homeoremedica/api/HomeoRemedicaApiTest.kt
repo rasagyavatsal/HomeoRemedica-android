@@ -184,7 +184,7 @@ class HomeoRemedicaApiTest {
     fun sendsAuthHeaderOnChatWhenProvidedAndReadsBillingStatus() = runTest {
         server.enqueue(
             MockResponse().setHeader("Content-Type", "application/json")
-                .setBody("""{"answer":"Hi","corpusVersion":"homeolm-1","model":"m","sources":[],"history":[]}"""),
+                .setBody("""{"answer":"Hi","corpusVersion":"HomeoLM-1","model":"m","sources":[],"history":[]}"""),
         )
         api.sendMessage("hello", emptyList(), token = "id-token")
         val chatReq = server.takeRequest()

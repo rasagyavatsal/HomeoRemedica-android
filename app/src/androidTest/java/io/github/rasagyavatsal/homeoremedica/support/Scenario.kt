@@ -1,6 +1,6 @@
 package io.github.rasagyavatsal.homeoremedica.support
 
-// What the app's end-to-end tests agree on with homeoremedica-server/e2e/scenario.ts.
+// What the app's end-to-end tests agree on with HomeoRemedica-server/e2e/scenario.ts.
 
 /** A question containing this streams its answer slowly enough to be stopped. */
 const val SLOW = "[slow]"

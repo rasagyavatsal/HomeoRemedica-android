@@ -18,13 +18,13 @@ if (listOf("debug", "release").all { file("src/$it/google-services.json").exists
 // release-please keeps the app version in version.txt.
 val appVersion = rootProject.file("version.txt").readText().trim()
 
-// -Phomeoremedica.e2e builds the app for the end-to-end tests: it talks to the web app's e2e server and the
+// -PHomeoRemedica.e2e builds the app for the end-to-end tests: it talks to the web app's e2e server and the
 // Firebase Auth emulator on this machine, through `adb reverse` (see `make e2e`).
-val e2e = providers.gradleProperty("homeoremedica.e2e").map { it != "false" }.getOrElse(false)
+val e2e = providers.gradleProperty("HomeoRemedica.e2e").map { it != "false" }.getOrElse(false)
 
 // Debug builds use the dev server and release builds prod. Point a build at another server with
-// -Phomeoremedica.apiBaseUrl=http://127.0.0.1:8000 after `adb reverse tcp:8000 tcp:8000` (see `make local`).
-val apiBaseUrlOverride = providers.gradleProperty("homeoremedica.apiBaseUrl").orNull
+// -PHomeoRemedica.apiBaseUrl=http://127.0.0.1:8000 after `adb reverse tcp:8000 tcp:8000` (see `make local`).
+val apiBaseUrlOverride = providers.gradleProperty("HomeoRemedica.apiBaseUrl").orNull
     ?: if (e2e) "http://localhost:8100" else null
 fun apiBaseUrl(default: String) = "\"${(apiBaseUrlOverride ?: default).trimEnd('/')}\""
 
@@ -92,11 +92,11 @@ android {
     }
 }
 
-// Publish with ./gradlew publishBundle. Point -Phomeoremedica.playCredentials (or
+// Publish with ./gradlew publishBundle. Point -PHomeoRemedica.playCredentials (or
 // ~/.gradle/gradle.properties) at the service account's JSON key, or put the key's contents in
 // ANDROID_PUBLISHER_CREDENTIALS.
 play {
-    providers.gradleProperty("homeoremedica.playCredentials").orNull?.let {
+    providers.gradleProperty("HomeoRemedica.playCredentials").orNull?.let {
         serviceAccountCredentials.set(file(it))
     }
     defaultToAppBundles.set(true)

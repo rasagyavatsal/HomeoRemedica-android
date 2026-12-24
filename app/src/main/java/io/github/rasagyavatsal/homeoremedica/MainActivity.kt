@@ -57,7 +57,7 @@ import java.util.UUID
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    private val preferences by lazy { Preferences(getSharedPreferences("homeoremedica", MODE_PRIVATE)) }
+    private val preferences by lazy { Preferences.open(this) }
 
     private val api by lazy {
         val client = if (BuildConfig.E2E) HomeoRemedicaApi.e2eClient(UUID.randomUUID().toString()) else HomeoRemedicaApi.defaultClient()

@@ -1,5 +1,6 @@
 package io.github.rasagyavatsal.homeoremedica
 
+import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import io.github.rasagyavatsal.homeoremedica.api.ChatMode
@@ -32,10 +33,43 @@ class Preferences(private val prefs: SharedPreferences) {
         override fun set(id: String?) = prefs.edit { if (id == null) remove(OPEN_CHAT) else putString(OPEN_CHAT, id) }
     }
 
-    private companion object {
-        const val THEME = "theme"
-        const val MODE = "mode"
-        const val OPEN_CHAT = "openChat"
-        const val NOTICE = "practitionerNotice"
+    companion object {
+        const val PREFS_NAME = "HomeoRemedica"
+        private const val LEGACY_PREFS_NAME = "homeoremedica"
+
+        private const val THEME = "theme"
+        private const val MODE = "mode"
+        private const val OPEN_CHAT = "openChat"
+        private const val NOTICE = "practitionerNotice"
+
+        /** Open the app's preferences, migrating any entries left under the legacy lowercase name. */
+        fun open(context: Context): Preferences {
+            val target = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val legacy = context.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
+            if (migrate(legacy, target)) {
+                context.deleteSharedPreferences(LEGACY_PREFS_NAME)
+            }
+            return Preferences(target)
+        }
+
+        internal fun migrate(legacy: SharedPreferences, target: SharedPreferences): Boolean {
+            val entries = legacy.all
+            if (entries.isEmpty()) return false
+            target.edit(commit = true) {
+                for ((key, value) in entries) {
+                    if (target.contains(key)) continue
+                    when (value) {
+                        is String -> putString(key, value)
+                        is Boolean -> putBoolean(key, value)
+                        is Int -> putInt(key, value)
+                        is Long -> putLong(key, value)
+                        is Float -> putFloat(key, value)
+                        is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
+                    }
+                }
+            }
+            legacy.edit(commit = true) { clear() }
+            return true
+        }
     }
 }

@@ -1,7 +1,7 @@
 name: E2E
 
 # Runs the end-to-end tests (`make e2e`) on an Android emulator, against the e2e server and Firebase
-# emulators from homeoremedica-server. It runs only when started by hand.
+# emulators from HomeoRemedica-server. It runs only when started by hand.
 on:
   workflow_dispatch:
     inputs:
@@ -10,7 +10,7 @@ on:
         type: string
         default: ''
       server_ref:
-        description: The homeoremedica-server branch, tag or commit to test against
+        description: The HomeoRemedica-server branch, tag or commit to test against
         type: string
         default: main
 
@@ -21,19 +21,19 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # e2e.sh reads a sibling homeoremedica-server checkout.
+    # e2e.sh reads a sibling HomeoRemedica-server checkout.
     defaults:
       run:
-        working-directory: homeoremedica-android
+        working-directory: HomeoRemedica-android
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: homeoremedica-android
+          path: HomeoRemedica-android
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: rasagyavatsal/homeoremedica-server
+          repository: rasagyavatsal/HomeoRemedica-server
           ref: ${{ inputs.server_ref }}
-          path: homeoremedica-server
+          path: HomeoRemedica-server
       # Gradle and the Firestore emulator both need Java.
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
@@ -43,9 +43,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: homeoremedica-server/package-lock.json
+          cache-dependency-path: HomeoRemedica-server/package-lock.json
       - run: npm ci
-        working-directory: homeoremedica-server
+        working-directory: HomeoRemedica-server
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/firebase/emulators
@@ -58,7 +58,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Build the app and the tests
-        run: ./gradlew assembleDebug assembleDebugAndroidTest -Phomeoremedica.e2e
+        run: ./gradlew assembleDebug assembleDebugAndroidTest -PHomeoRemedica.e2e
       - name: Run the tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
@@ -67,13 +67,13 @@ jobs:
           api-level: '37.0'
           target: google_apis
           arch: x86_64
-          working-directory: homeoremedica-android
+          working-directory: HomeoRemedica-android
           script: ./e2e.sh ${TEST:+-Pandroid.testInstrumentationRunnerArguments.class=io.github.rasagyavatsal.homeoremedica.$TEST}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: e2e-results
           path: |
-            homeoremedica-android/app/build/reports/androidTests
-            homeoremedica-android/app/build/outputs/androidTest-results
-            homeoremedica-android/build/e2e
+            HomeoRemedica-android/app/build/reports/androidTests
+            HomeoRemedica-android/app/build/outputs/androidTest-results
+            HomeoRemedica-android/build/e2e

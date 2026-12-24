@@ -1,8 +1,8 @@
 # HomeoRemedica for Android
 
-Native Kotlin and Jetpack Compose client for [HomeoRemedica](https://github.com/rasagyavatsal/homeoremedica-web):
+Native Kotlin and Jetpack Compose client for [HomeoRemedica](https://github.com/rasagyavatsal/HomeoRemedica-web):
 the same books and cited answers as the web app, through
-[its API](https://github.com/rasagyavatsal/homeoremedica-server). Historical reference only; not medical
+[its API](https://github.com/rasagyavatsal/HomeoRemedica-server). Historical reference only; not medical
 advice.
 
 ## Build
@@ -11,11 +11,11 @@ Requires JDK 17+ and the Android SDK (compileSdk 37); the Gradle wrapper fetches
 
 ```sh
 ./gradlew testDebugUnitTest assembleDebug   # APK in app/build/outputs/apk/debug/
-adb reverse tcp:8000 tcp:8000 && ./gradlew installDebug -Phomeoremedica.apiBaseUrl=http://127.0.0.1:8000
+adb reverse tcp:8000 tcp:8000 && ./gradlew installDebug -PHomeoRemedica.apiBaseUrl=http://127.0.0.1:8000
 ```
 
 Debug builds use the dev server and Firebase project (`homeoremedica-dev-1`), release builds prod
-(`homeoremedica`); the second command points a build at `npm start` in homeoremedica-server from
+(`homeoremedica`); the second command points a build at `npm start` in HomeoRemedica-server from
 the device through `adb reverse`. Debug builds allow plain HTTP to `localhost` and `127.0.0.1` only.
 
 Accounts need `app/src/debug/google-services.json` (dev) and `app/src/release/google-services.json`
@@ -36,13 +36,13 @@ make test         # unit tests
 make e2e          # end-to-end tests; TEST=ChatTest runs one class
 ```
 
-`make e2e` starts homeoremedica-server's e2e server and the Firebase emulators unless they are running,
-so it needs homeoremedica-server checked out beside this repository (or `SERVER_DIR`) with `npm install`,
+`make e2e` starts HomeoRemedica-server's e2e server and the Firebase emulators unless they are running,
+so it needs HomeoRemedica-server checked out beside this repository (or `SERVER_DIR`) with `npm install`,
 plus Node and Java. The device reaches them through `adb reverse`.
 
 The e2e tests can also run on GitHub Actions, on an emulator there, but only when started by hand from the
 Actions tab or with `gh workflow run e2e.yml`. It takes an optional test class, like `TEST`, and the
-homeoremedica-server branch to test against, `main` by default. The reports and the server and emulator
+HomeoRemedica-server branch to test against, `main` by default. The reports and the server and emulator
 logs are saved with the run.
 
 ### Remote emulator
@@ -81,7 +81,7 @@ make stop         # stop it
 ```
 
 These need `keystore.properties` with the upload key (copy `keystore.properties.example`) and a Play
-service account key named by `homeoremedica.playCredentials` in `~/.gradle/gradle.properties` or held in
+service account key named by `HomeoRemedica.playCredentials` in `~/.gradle/gradle.properties` or held in
 `ANDROID_PUBLISHER_CREDENTIALS`. `versionCode` is set one above Play's highest, so upload this way.
 
 Merging release-please's PR on `main` tags a `v*` release and bumps `version.txt`; the `Deploy` workflow
