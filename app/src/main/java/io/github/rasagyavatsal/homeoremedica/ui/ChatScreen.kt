@@ -749,7 +749,7 @@ private fun Composer(
                         if (state.draft.isEmpty()) {
                             Text(
                                 // Short enough for one line of a phone's box.
-                                if (compact) "Ask about a book or remedy…" else "Ask about a classical text, remedy, or topic…",
+                                if (compact) "Ask about a remedy or symptom…" else "Ask about a remedy, symptom or principle…",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = colors.onSurfaceVariant,
                                 maxLines = 1,

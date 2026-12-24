@@ -29,10 +29,10 @@ fun PractitionerNotice(onAcknowledge: () -> Unit) {
         title = { Text("Historical reference only", style = MaterialTheme.typography.headlineSmallEmphasized) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("HomeoRemedica is an educational reference tool for exploring classical homeopathic literature. It does not provide medical advice, diagnosis, or treatment, and is not for self-treatment.")
+                Text("HomeoRemedica is a reference tool for classical homeopathic texts. It is not intended for self-treatment or medical advice.")
                 Text(
-                    "Do not enter personal or private health information, such as names, contact details, ID numbers, or medical " +
-                        "records. Ask questions in general reference terms.",
+                    "Do not enter personal details, such as names, contact details, ID numbers or anything else that " +
+                        "identifies anyone. Ask questions in general terms.",
                 )
                 Text(
                     buildAnnotatedString {
