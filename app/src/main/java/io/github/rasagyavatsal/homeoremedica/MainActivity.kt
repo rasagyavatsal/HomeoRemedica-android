@@ -187,16 +187,18 @@ class MainActivity : ComponentActivity() {
                     AppFrame {
                         when {
                             gate == AuthGate.SignIn && auth != null -> {
-                                AuthDialog(auth, onClose = null, notice = gateNotice)
+                                if (!launching) AuthDialog(auth, onClose = null, notice = gateNotice)
                             }
                             gate == AuthGate.VerifyEmail && auth != null -> {
-                                VerifyEmailScreen(
-                                    email = account.account?.email,
-                                    onCheckVerification = accounts::checkVerification,
-                                    onResendVerification = accounts::sendVerificationEmail,
-                                    onSignOut = accounts::signOut,
-                                    onDeleteAccount = { deleting = true },
-                                )
+                                if (!launching) {
+                                    VerifyEmailScreen(
+                                        email = account.account?.email,
+                                        onCheckVerification = accounts::checkVerification,
+                                        onResendVerification = accounts::sendVerificationEmail,
+                                        onSignOut = accounts::signOut,
+                                        onDeleteAccount = { deleting = true },
+                                    )
+                                }
                             }
                             else -> {
                                 ChatScreen(

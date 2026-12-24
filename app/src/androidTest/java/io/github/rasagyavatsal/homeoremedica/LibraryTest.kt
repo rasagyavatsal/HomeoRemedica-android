@@ -63,9 +63,12 @@ class LibraryTest {
         app.chat {
             seesNotice("Chat deleted")
             undo()
-            seesQuestion("restless legs")
         }
-        app.rail { lists("restless legs") }
+        app.rail {
+            lists("restless legs")
+            close()
+        }
+        app.chat { seesQuestion("restless legs") }
         eventually { assertEquals(listOf("restless legs"), Server.chatTitles(user)) }
     }
 
