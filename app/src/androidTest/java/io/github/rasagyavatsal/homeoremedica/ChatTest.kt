@@ -9,6 +9,7 @@ import io.github.rasagyavatsal.homeoremedica.support.AppRule
 import io.github.rasagyavatsal.homeoremedica.support.CHAT_LIMIT
 import io.github.rasagyavatsal.homeoremedica.support.FAIL_ONCE
 import io.github.rasagyavatsal.homeoremedica.support.SLOW
+import java.util.UUID
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,7 +53,7 @@ class ChatTest {
     fun asksAFailedQuestionAgain() {
         app.start()
         app.chat {
-            ask("worse from motion $FAIL_ONCE")
+            ask("worse from motion $FAIL_ONCE ${UUID.randomUUID().toString().take(8)}")
             offersRetry()
             retry()
             waitForAnswer()
