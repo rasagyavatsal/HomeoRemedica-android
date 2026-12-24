@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.17.0](https://github.com/rasagyavatsal/HomeoRemedica-android/compare/v3.16.0...v3.17.0) (2026-12-24)
+
+
+### Features
+
+* reframe Android copy and Play listing as educational book reference and personalize greetings ([93eae01](https://github.com/rasagyavatsal/HomeoRemedica-android/commit/93eae01ec1b8ed59a722182b92390f5ed76370af))
+
+
+### Bug Fixes
+
+* **auth:** make sign-in and email verification gates mandatory ([c18cb80](https://github.com/rasagyavatsal/HomeoRemedica-android/commit/c18cb80a676f8721e4265875d11fb848bceff16a))
+* **auth:** tighten landscape mandatory auth padding on short screens ([5170785](https://github.com/rasagyavatsal/HomeoRemedica-android/commit/5170785f9d2f736ca406c86a2576653392c9ac6f))
+* **auth:** wait for launch screen before composing auth gates and close rail in undo test ([a84f54c](https://github.com/rasagyavatsal/HomeoRemedica-android/commit/a84f54c31246405266968d143f6491d124cc3c2f))
+
 ## [3.16.0](https://github.com/rasagyavatsal/homeoremedica-android/compare/v3.15.0...v3.16.0) (2026-12-22)
 
 
