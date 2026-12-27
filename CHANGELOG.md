@@ -1,5 +1,16 @@
 # Changelog
 
+## [4.0.0](https://github.com/rasagyavatsal/HomeoRemedica-android/compare/v3.17.0...v4.0.0) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* replace Android app with HomoeoLM web shutdown notice
+
+### Features
+
+* replace Android app with HomoeoLM web shutdown notice ([5c78387](https://github.com/rasagyavatsal/HomeoRemedica-android/commit/5c78387e7fbb92322aa071b240009910436a0d8a))
+
 ## [3.17.0](https://github.com/rasagyavatsal/HomeoRemedica-android/compare/v3.16.0...v3.17.0) (2026-12-24)
 
 
