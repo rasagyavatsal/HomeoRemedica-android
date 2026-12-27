@@ -1,3 +1,1 @@
-What's new in 3.16
-- The answer engine now warms up when you focus the message box after signing in
-- Improved startup reliability and fewer unnecessary background wake-ups
+The Android app has been discontinued. HomeoRemedica is now HomoeoLM on the web at https://homoeolm.com. Sign in there with your existing account — your saved chats and subscription are already waiting.
